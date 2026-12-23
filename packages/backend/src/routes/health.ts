@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express'
 import { z } from 'zod'
+import { getAiServiceStatus } from '@services/margaret.js'
 
 export const healthRouter = Router()
 
@@ -32,14 +33,18 @@ healthRouter.get('/health', (_req: Request, res: Response) => {
 })
 
 healthRouter.get('/health/ready', (_req: Request, res: Response) => {
+  const aiStatus = getAiServiceStatus()
+
   res.json({
     status: 'ready',
     timestamp: new Date().toISOString(),
     checks: {
       database: 'not_configured',
-      ai_service: 'not_configured',
+      ai_service: aiStatus.state,
+      ai_verified: aiStatus.verified,
       speech_service: 'not_configured',
     },
+    ...(aiStatus.lastErrorCode ? { ai_last_error_code: aiStatus.lastErrorCode } : {}),
   })
 })
 

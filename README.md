@@ -4,7 +4,9 @@ An independent educational healthcare training simulator prototype for practicin
 
 ## Project Status
 
-**Phase 1: CareCompanion Studio — Foundation & Editorial Redesign** ✅ Complete (AI and voice integration pending)
+**Phase 1: CareCompanion Studio — Foundation & Editorial Redesign** ✅ Complete
+**Phase 2: Margaret AI Brain & Intelligent Conversation Engine** ✅ Complete
+
 - Monorepo structure with React/Vite/TypeScript frontend and Express/TypeScript backend
 - CareCompanion Studio visual identity: deep forest green (`#173D34`), warm ivory (`#F7F4EC`), muted sage (`#A8B9A5`), charcoal (`#242B27`), and subtle terracotta accents (`#B97860`)
 - Editorial typography pairing `Newsreader` (serif headings) with `Inter` (interface text)
@@ -13,12 +15,20 @@ An independent educational healthcare training simulator prototype for practicin
 - Three-panel desktop Simulation Studio (left scenario context/progress/timer/support, center room scene/captions/voice controls, right live transcript with auto-scroll control & text fallback) with character-first mobile expandable panels
 - Editorial Training Reflection page (`/feedback`) preparing Communication, Consent, Dignity, What went well, Opportunities for improvement, Suggested alternative phrases, session duration, estimated cost, Download report, and Practice again with an honest empty state
 - Backend with Express, TypeScript, health endpoints, CORS, and error handling
+- **Phase 2: Google Gemini AI Integration** — Live structured AI responses for Margaret with emotional state, session stage, consent status, and nonverbal cues
+- **Phase 2: Session Management** — In-memory session store with TTL cleanup, conversation history, message limits, and isolation
+- **Phase 2: Backend API** — Session CRUD endpoints with validation, rate limiting, and error handling
+- **Phase 2: Frontend Integration** — Real AI dialogue in transcript, live emotional state updates, session initialization, and completion flow
 
-> **Pending Integration:** Live Gemini AI responses (Phase 2), browser speech recognition / synthesis (Phase 3), session persistence (Phase 4), and automated feedback generation (Phase 5) are **not yet integrated**.
+> **Pending Integration:** Browser speech recognition / synthesis (Phase 3), session persistence (Phase 4), and automated feedback generation (Phase 5) are **not yet integrated**.
 
-## Privacy Note (Speech Recognition)
+## Privacy Note (Speech Recognition & AI)
 
 When voice input is integrated in a future phase, CareCompanion AI will request microphone access. **Browser-based speech recognition may transmit audio to external speech-processing services operated by the browser vendor.** Do not assume that all audio is processed locally, and avoid speaking real resident names or sensitive personal information during training.
+
+**AI Dialogue (Phase 2):** Text messages sent to Margaret are transmitted to the configured Google Gemini API provider. API keys are stored only on the backend and never exposed to the browser.
+
+This is a fictional educational simulation. No real residents, personal information, or medical data are involved. The simulator does not provide medical advice and should not be used for clinical decision-making.
 
 ## Architecture
 
@@ -31,7 +41,7 @@ carecompanion-ai/
 │   │   │   ├── components/
 │   │   │   │   ├── ui/           # Button, Input, Card
 │   │   │   │   ├── layout/       # Header, Footer, TrainerSupportModal
-│   │   │   │   ├── simulation/   # VoiceWaveform, ResidentAvatar, residentAvatarStates, TranscriptPanel, SimulationControls
+│   │   │   │   ├── simulation/   # VoiceWaveform, ResidentAvatar, residentAvatarStates, TranscriptPanel
 │   │   │   │   └── feedback/     # FeedbackEmptyState
 │   │   │   ├── pages/            # WelcomePage, SimulationPage, FeedbackPage
 │   │   │   ├── services/         # api.ts
@@ -40,10 +50,12 @@ carecompanion-ai/
 │   │   └── ...
 │   └── backend/           # Express + TypeScript
 │       ├── src/
-│       │   ├── routes/       # health.ts
+│       │   ├── routes/       # health.ts, session.ts
 │       │   ├── middleware/   # errorHandler.ts, requestLogger.ts
 │       │   ├── config/       # index.ts
 │       │   ├── validation/   # schemas.ts
+│       │   ├── session/      # index.ts, types.ts (in-memory session store)
+│       │   ├── services/     # margaret.ts (Gemini AI integration)
 │       │   └── index.ts      # Server entry point
 │       └── ...
 ```
@@ -54,6 +66,38 @@ carecompanion-ai/
 # Install all dependencies
 npm install
 ```
+
+## Environment Configuration
+
+**Backend:** Copy `packages/backend/.env.example` to `packages/backend/.env` and configure:
+
+```env
+# Server
+PORT=3001
+NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
+
+# Google Gemini AI (Phase 2) — REQUIRED for AI dialogue
+# Get your API key from https://aistudio.google.com/app/apikey
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-1.5-flash
+GEMINI_TIMEOUT_MS=15000
+GEMINI_MAX_RETRIES=2
+
+# Session Limits
+MAX_SESSION_DURATION_MINUTES=30
+MAX_SESSION_MESSAGES=50
+SESSION_TTL_MINUTES=60
+
+# Rate Limiting
+RATE_LIMIT_WINDOW_MS=60000
+RATE_LIMIT_MAX_REQUESTS=30
+
+# Logging
+LOG_LEVEL=info
+```
+
+**Frontend:** No additional environment variables required. The dev server proxies `/api` to the backend.
 
 ## Development
 
@@ -175,23 +219,80 @@ npm run build:backend
 ## Pages
 
 1. **Welcome (/)** — Two-column hero with Margaret's original SVG illustration, scenario summary, learning objectives, how-it-works grid, corrected microphone/privacy notice, and fictional disclaimer
-2. **Simulation (/simulation)** — Resident avatar stage with 6 prepared states (`idle`, `listening`, `speaking`, `hesitant`, `reassured`, `uncomfortable`), voice waveform ring, transcript panel, unified controls, pending-integration banners, and trainer support modal
+2. **Simulation (/simulation)** — Resident avatar with 6 live emotional states driven by AI (`calm`, `listening`, `speaking`, `hesitant`, `reassured`, `uncomfortable`), voice waveform ring, live transcript with text fallback, session initialization, and trainer support modal
 3. **Feedback (/feedback)** — Empty state explaining that automated feedback reports are pending future phase integration
 
-## Known Limitations (Phase 1)
+## Phase 2 API Endpoints
 
-- Voice recognition/synthesis not connected (clearly marked in UI)
-- AI responses not integrated (Phase 1 placeholder demo flow only)
-- Feedback generation not implemented (empty state shown)
-- No conversation memory/persistence
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/session` | Create a new simulation session |
+| `POST` | `/api/session/:sessionId/message` | Send a learner message, receive Margaret's AI response |
+| `GET` | `/api/session/:sessionId` | Get full session state and conversation history |
+| `POST` | `/api/session/:sessionId/end` | End a session and get completion metadata |
+
+### Example Request/Response
+
+**Start Session:**
+```json
+POST /api/session
+Response: 201
+{
+  "sessionId": "uuid",
+  "initialMessage": {
+    "id": "uuid",
+    "role": "system",
+    "content": "You are stepping into Margaret's room for morning care...",
+    "timestamp": "2026-12-23T08:00:00.000Z"
+  },
+  "createdAt": "2026-12-23T08:00:00.000Z",
+  "status": "active"
+}
+```
+
+**Send Message:**
+```json
+POST /api/session/:sessionId/message
+{ "content": "Good morning, Margaret. I'm here to help you with your shower." }
+Response: 200
+{
+  "sessionId": "uuid",
+  "userMessage: { "id": "...", "role": "user", "content": "...", "timestamp": "..." },
+  "margaretResponse": {
+    "reply": "Oh... good morning. A shower? Now? I... I'm not sure I need one today.",
+    "emotionalState": "hesitant",
+    "sessionStage": "rapport",
+    "consentStatus": "undecided",
+    "nonverbalCue": "Margaret glances toward the window, fingers tightening on her cardigan"
+  },
+  "sessionState": { "emotionalState": "hesitant", "sessionStage": "rapport", "consentStatus": "undecided" }
+}
+```
+
+## Known Limitations (Phase 2)
+
+- Voice recognition/synthesis not connected (clearly marked in UI — Phase 3)
+- Feedback generation not implemented (empty state shown — Phase 5)
+- Session persistence uses in-memory store; sessions lost on backend restart (Phase 4)
 - No authentication or database configured
-- Gemini API not integrated
 - Distress detection not implemented (trainer support modal is manual only)
+- No conversation export or trainer dashboard (Phase 6)
 
 ## Next Steps (Future Phases)
 
-- Phase 2: AI Integration (Gemini API, conversation memory, safety routing)
 - Phase 3: Voice Integration (speech recognition, speech synthesis)
 - Phase 4: Session Management (persistence, history, export)
 - Phase 5: Feedback Generation (automated assessment, report download)
 - Phase 6: Trainer Dashboard (multi-student, analytics, alerts)
+
+## Verification Results
+
+```
+✓ npm run lint        — Clean (no errors/warnings)
+✓ npm run typecheck   — Clean (TypeScript strict mode)
+✓ npm run test        — 34 tests passing (5 backend, 29 frontend)
+✓ npm run build       — Successful production builds for both packages
+✓ npm run dev         — Frontend http://localhost:5173, Backend http://localhost:3001
+```
+
+Live Gemini integration verification: **Requires valid `GEMINI_API_KEY` in backend `.env`** — without it, AI endpoints return `503 AI service not configured`. With valid credentials, Margaret responds with structured JSON including emotional state, session stage, consent status, and nonverbal cues.

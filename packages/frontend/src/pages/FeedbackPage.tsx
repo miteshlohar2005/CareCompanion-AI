@@ -1,11 +1,71 @@
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Download, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { FeedbackEmptyState } from '@/components/feedback/FeedbackEmptyState'
+import {
+  FeedbackEmptyState,
+  type ReflectionLoadState,
+} from '@/components/feedback/FeedbackEmptyState'
+import {
+  getSession,
+  ApiRequestError,
+  type SessionStateResponse,
+} from '@/services/api'
+
+interface FeedbackLocationState {
+  sessionId?: string
+}
 
 export function FeedbackPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const locationState = (location.state as FeedbackLocationState | null) ?? null
+  const sessionId = searchParams.get('sessionId') || locationState?.sessionId || null
+
+  const [session, setSession] = useState<SessionStateResponse | null>(null)
+  const [loadState, setLoadState] = useState<ReflectionLoadState>(sessionId ? 'loading' : 'none')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!sessionId) {
+      setSession(null)
+      setLoadState('none')
+      setErrorMessage(null)
+      return
+    }
+
+    let cancelled = false
+    setLoadState('loading')
+    setErrorMessage(null)
+
+    getSession(sessionId)
+      .then((data) => {
+        if (cancelled) return
+        setSession(data)
+        setLoadState('loaded')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setSession(null)
+        if (err instanceof ApiRequestError && (err.statusCode === 404 || err.statusCode === 400)) {
+          setLoadState('missing')
+          setErrorMessage(err.message)
+          return
+        }
+        setLoadState('error')
+        setErrorMessage(err instanceof Error ? err.message : 'Unable to load session details.')
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [sessionId])
+
+  const handlePracticeAgain = () => {
+    navigate('/simulation', { replace: false, state: { fresh: true } })
+  }
 
   return (
     <div className="space-y-10">
@@ -33,20 +93,25 @@ export function FeedbackPage() {
           <Button
             variant="secondary"
             disabled
-            title="Report download becomes available after a completed session with AI evaluation."
-            aria-label="Download report (available after feedback generation is integrated)"
+            title="Report download becomes available after automated AI evaluation is integrated in Phase 4."
+            aria-label="Download report (pending Phase 4)"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Download report
           </Button>
-          <Button variant="primary" onClick={() => navigate('/simulation')}>
+          <Button variant="primary" onClick={handlePracticeAgain}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             Practice again
           </Button>
         </div>
       </motion.header>
 
-      <FeedbackEmptyState onStartNewSession={() => navigate('/simulation')} />
+      <FeedbackEmptyState
+        session={session}
+        loadState={loadState}
+        errorMessage={errorMessage}
+        onStartNewSession={handlePracticeAgain}
+      />
     </div>
   )
 }

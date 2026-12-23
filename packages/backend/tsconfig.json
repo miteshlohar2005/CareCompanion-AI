@@ -21,7 +21,9 @@
       "@middleware/*": ["src/middleware/*"],
       "@utils/*": ["src/utils/*"],
       "@config/*": ["src/config/*"],
-      "@validation/*": ["src/validation/*"]
+      "@validation/*": ["src/validation/*"],
+      "@session/*": ["src/session/*"],
+      "@services/*": ["src/services/*"]
     }
   },
   "include": ["src/**/*"],

@@ -46,7 +46,7 @@ export function Footer() {
 
         <div className="mt-8 pt-5 border-t border-ivory-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-charcoal-500">
           <p>&copy; 2026 CareCompanion Studio &middot; Independent educational prototype.</p>
-          <p>Phase 1 UI foundation &mdash; AI dialogue and voice services pending integration.</p>
+          <p>Phase 2 text AI dialogue integrated &mdash; voice services and automated feedback pending.</p>
         </div>
       </div>
     </footer>

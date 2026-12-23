@@ -9,6 +9,7 @@ interface TranscriptPanelProps {
   messages: Message[]
   currentState: SessionState
   isConnected: boolean
+  isSending?: boolean
   onClear?: () => void
   textInput?: string
   onTextInputChange?: (value: string) => void
@@ -35,6 +36,7 @@ export function TranscriptPanel({
   messages,
   currentState,
   isConnected,
+  isSending = false,
   onClear,
   textInput = '',
   onTextInputChange,
@@ -66,7 +68,9 @@ export function TranscriptPanel({
     }
   }, [messages, currentState, autoScroll, isAtBottom])
 
-  const canSend = Boolean(isConnected && currentState !== 'ended' && textInput.trim() && onSendText)
+  const canSend = Boolean(
+    isConnected && !isSending && currentState !== 'ended' && textInput.trim() && onSendText
+  )
 
   return (
     <div
@@ -82,7 +86,8 @@ export function TranscriptPanel({
             Transcript
           </h2>
           <p className="text-[11px] text-charcoal-500 mt-0.5">
-            {messages.length} {messages.length === 1 ? 'entry' : 'entries'} &middot; AI pending
+            {messages.length} {messages.length === 1 ? 'entry' : 'entries'} &middot;{' '}
+            {isConnected ? 'Text dialogue ready' : 'Waiting for AI session'}
           </p>
         </div>
 
@@ -126,8 +131,8 @@ export function TranscriptPanel({
         >
           {!isConnected && (
             <div className="pb-4 mb-2 border-b border-ivory-200 text-xs text-charcoal-600 leading-relaxed">
-              Backend health check is offline. You can inspect the studio workspace and prepared
-              character states. Start the backend server to test the placeholder reply flow.
+              The live AI session is not ready yet. Confirm the backend server is running and
+              configured with a valid Gemini API key and model name.
             </div>
           )}
 
@@ -149,7 +154,7 @@ export function TranscriptPanel({
                 Margaret
               </p>
               <p className="text-sm italic font-serif text-charcoal-500">
-                Preparing placeholder response&hellip;
+                Thinking&hellip;
               </p>
             </motion.div>
           )}
@@ -172,8 +177,11 @@ export function TranscriptPanel({
       {/* Accessible Text Input Fallback */}
       {showComposer && onTextInputChange && onSendText && (
         <div className="p-3.5 border-t border-ivory-300 bg-ivory-50/70">
-          <label htmlFor="transcript-text-input" className="block text-[11px] font-medium text-charcoal-600 mb-1.5">
-            Text fallback
+          <label
+            htmlFor="transcript-text-input"
+            className="block text-[11px] font-medium text-charcoal-600 mb-1.5"
+          >
+            Message Margaret
           </label>
           <form
             onSubmit={(e) => {
@@ -188,11 +196,13 @@ export function TranscriptPanel({
               value={textInput}
               onChange={(e) => onTextInputChange(e.target.value)}
               placeholder={
-                isConnected
-                  ? 'Write what you would say to Margaret...'
-                  : 'Start backend for demo reply...'
+                isSending
+                  ? 'Waiting for Margaret’s reply…'
+                  : isConnected
+                    ? 'Write what you would say to Margaret...'
+                    : 'AI session unavailable...'
               }
-              disabled={!isConnected || currentState === 'ended'}
+              disabled={!isConnected || isSending || currentState === 'ended'}
               className="input flex-1 py-2 text-sm"
               aria-describedby="transcript-input-note"
             />
@@ -208,7 +218,7 @@ export function TranscriptPanel({
             </Button>
           </form>
           <p id="transcript-input-note" className="mt-1.5 text-[11px] text-charcoal-500 leading-snug">
-            Placeholder response only &mdash; AI dialogue is pending integration.
+            Text conversation is active. Voice recognition and synthesis are pending (Phase 3).
           </p>
         </div>
       )}

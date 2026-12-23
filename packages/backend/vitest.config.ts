@@ -10,6 +10,8 @@ export default defineConfig({
       '@utils': path.resolve(__dirname, './src/utils'),
       '@config': path.resolve(__dirname, './src/config'),
       '@validation': path.resolve(__dirname, './src/validation'),
+      '@session': path.resolve(__dirname, './src/session'),
+      '@services': path.resolve(__dirname, './src/services'),
     },
   },
   test: {

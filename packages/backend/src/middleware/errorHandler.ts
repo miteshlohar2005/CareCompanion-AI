@@ -22,11 +22,20 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ) {
-  console.error('Error:', {
-    message: error.message,
-    stack: error.stack,
-    name: error.name,
-  })
+  if (error instanceof AppError) {
+    console.error('[http] app_error', {
+      statusCode: error.statusCode,
+      message: error.message,
+    })
+    const response: Record<string, unknown> = {
+      status: 'error',
+      message: error.message,
+    }
+    if (error.details) {
+      response.details = error.details
+    }
+    return res.status(error.statusCode).json(response)
+  }
 
   if (error instanceof ZodError) {
     return res.status(400).json({
@@ -39,30 +48,20 @@ export function errorHandler(
     })
   }
 
-  if (error instanceof AppError) {
-    const response: Record<string, unknown> = {
-      status: 'error',
-      message: error.message,
-    }
-    if (error.details) {
-      response.details = error.details
-    }
-    return res.status(error.statusCode).json(response)
-  }
-
   if (error.name === 'ValidationError') {
     return res.status(400).json({
       status: 'error',
       message: 'Validation failed',
-      details: error.message,
     })
   }
 
+  console.error('[http] unexpected_error', {
+    name: error.name,
+  })
+
   return res.status(500).json({
     status: 'error',
-    message: process.env.NODE_ENV === 'production'
-      ? 'Internal server error'
-      : error.message,
+    message: 'Internal server error',
   })
 }
 
