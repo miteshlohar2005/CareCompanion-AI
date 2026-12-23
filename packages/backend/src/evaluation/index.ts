@@ -1,13 +1,13 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai'
 import { z } from 'zod'
-import { config, isValidGeminiModelName } from '@config/index.js'
-import { classifyGeminiError, GeminiServiceError, isGeminiConfigured } from '@services/margaret.js'
+import { config, isValidGeminiModelName } from '../config/index.js'
+import { classifyGeminiError, GeminiServiceError, isGeminiConfigured } from '../services/margaret.js'
 import type {
   EvaluationCategoryKey,
   Session,
   SessionEvaluation,
   TokenUsageBreakdown,
-} from '@session/types.js'
+} from '../session/types.js'
 
 const CATEGORY_KEYS: EvaluationCategoryKey[] = [
   'communication',

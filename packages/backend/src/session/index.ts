@@ -10,7 +10,7 @@ import type {
   SessionTokenUsage,
   TokenUsageBreakdown,
 } from './types.js'
-import { config } from '@config/index.js'
+import { config } from '../config/index.js'
 
 const sessions = new Map<string, Session>()
 const evaluationLocks = new Set<string>()
@@ -286,16 +286,32 @@ function scheduleCleanup(sessionId: string): void {
 export function cleanupExpiredSessions(): void {
   const now = Date.now()
   const ttlMs = config.session.ttlMinutes * 60 * 1000
+  const retentionMs = config.session.retentionHours * 60 * 60 * 1000
   let changed = false
   for (const [id, session] of sessions.entries()) {
-    if (session.status !== 'active') continue
-    if (now - session.lastActivity.getTime() > ttlMs) {
+    if (session.status === 'active' && now - session.lastActivity.getTime() > ttlMs) {
       session.status = 'expired'
       sessions.set(id, session)
+      changed = true
+    } else if (
+      session.status === 'expired' &&
+      now - session.lastActivity.getTime() > retentionMs
+    ) {
+      sessions.delete(id)
+      evaluationLocks.delete(id)
       changed = true
     }
   }
   if (changed) persistSessions()
+}
+
+export function deleteSession(id: string): boolean {
+  const existed = sessions.delete(id)
+  evaluationLocks.delete(id)
+  if (existed) {
+    persistSessions()
+  }
+  return existed
 }
 
 const cleanupInterval = setInterval(cleanupExpiredSessions, 5 * 60 * 1000)

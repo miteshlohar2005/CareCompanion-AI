@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { config } from '@config/index.js'
+import { config } from '../config/index.js'
 import { detectSafetyEventsForMessage } from './safety.js'
 import { evaluateSession } from './index.js'
 import {
@@ -15,7 +15,7 @@ import {
   releaseEvaluationLock,
   reloadSessionsFromDiskForTests,
   clearSessionsForTests,
-} from '@session/index.js'
+} from '../session/index.js'
 
 describe('Phase 4 Safety, Evaluation, Cost & Concurrency', () => {
   beforeEach(() => {

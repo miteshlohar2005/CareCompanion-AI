@@ -218,7 +218,7 @@ export function TranscriptPanel({
             </Button>
           </form>
           <p id="transcript-input-note" className="mt-1.5 text-[11px] text-charcoal-500 leading-snug">
-            Text conversation is active. Voice recognition and synthesis are pending (Phase 3).
+            Type what you would like to say to Margaret. Voice controls are available beneath her portrait.
           </p>
         </div>
       )}

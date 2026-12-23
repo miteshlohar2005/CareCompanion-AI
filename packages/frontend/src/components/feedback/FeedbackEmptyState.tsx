@@ -136,7 +136,7 @@ export function FeedbackEmptyState({
               ? 'The link may be invalid, or this session is no longer available in storage. Start a new session to practice with Margaret.'
               : loadState === 'error'
                 ? errorMessage || 'Confirm the backend server is running and refresh this page.'
-                : 'No placeholder scores or fabricated evaluations are displayed here. Complete a session with Margaret to record actual session metadata and generate an evidence-based evaluation.'
+                : 'No fabricated scores or evaluations are displayed here. Complete a session with Margaret to record actual session metadata and generate an evidence-based evaluation.'
 
   const formattedMessageCount = hasSessionMetadata
     ? `${session.messageCount} ${session.messageCount === 1 ? 'message' : 'messages'} (${userMessageCount} you · ${residentMessageCount} Margaret)`

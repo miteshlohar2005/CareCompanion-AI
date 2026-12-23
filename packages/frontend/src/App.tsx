@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
 import { WelcomePage } from '@/pages/WelcomePage'
@@ -40,6 +40,7 @@ export function App() {
         <Route path="/" element={<WelcomePage />} />
         <Route path="/simulation" element={<SimulationPage />} />
         <Route path="/feedback" element={<FeedbackPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>
   )

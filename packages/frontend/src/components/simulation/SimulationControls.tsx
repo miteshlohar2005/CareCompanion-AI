@@ -125,7 +125,7 @@ export function SimulationControls({
               </Button>
             </div>
             <p className="mt-2 text-xs text-navy-500">
-              Text input fallback — voice recognition not connected yet
+              Text input fallback &mdash; press Enter or click Send
             </p>
           </div>
         </div>

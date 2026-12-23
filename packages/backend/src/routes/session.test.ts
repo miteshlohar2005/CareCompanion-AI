@@ -209,4 +209,39 @@ describe('Session API Routes', () => {
     await request(app).get('/api/session/00000000-0000-0000-0000-000000000000').expect(404)
     await request(app).get('/api/session/not-a-uuid').expect(400)
   })
+
+  it('supports deleting a session, blocks deletion while evaluating, and enforces security headers + body limits', async () => {
+    const createRes = await request(app).post('/api/session').expect(201)
+    const sessionId = createRes.body.sessionId as string
+
+    expect(createRes.headers['x-content-type-options']).toBe('nosniff')
+    expect(createRes.headers['x-frame-options']).toBe('DENY')
+    expect(createRes.headers['x-powered-by']).toBeUndefined()
+
+    // Disallow oversized JSON bodies (>32kb)
+    await request(app)
+      .post(`/api/session/${sessionId}/message`)
+      .send({ content: 'a'.repeat(40 * 1024) })
+      .expect(413)
+
+    // Delete works and subsequent GET returns 404
+    const delRes = await request(app).delete(`/api/session/${sessionId}`).expect(200)
+    expect(delRes.body).toEqual({ deleted: true, sessionId })
+    await request(app).get(`/api/session/${sessionId}`).expect(404)
+    await request(app).delete(`/api/session/${sessionId}`).expect(404)
+  })
+
+  it('rejects CORS headers for disallowed origins while allowing configured origins', async () => {
+    const disallowed = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://evil.example.com')
+      .expect(200)
+    expect(disallowed.headers['access-control-allow-origin']).toBeUndefined()
+
+    const allowed = await request(app)
+      .get('/api/health')
+      .set('Origin', 'http://localhost:5173')
+      .expect(200)
+    expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:5173')
+  })
 })

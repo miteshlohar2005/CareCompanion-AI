@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type, type Content, type Schema } from '@google/genai'
 import { z } from 'zod'
-import { config, isValidGeminiModelName } from '@config/index.js'
-import type { Session, TokenUsageBreakdown } from '@session/types.js'
+import { config, isValidGeminiModelName } from '../config/index.js'
+import type { Session, TokenUsageBreakdown } from '../session/types.js'
 
 const MARGARET_SYSTEM_PROMPT = `You are Margaret, an 82-year-old fictional resident in a residential care home. You have mild memory loss and are initially hesitant about having a morning shower.
 

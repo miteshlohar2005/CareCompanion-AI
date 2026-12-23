@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express'
 import { z } from 'zod'
-import { getAiServiceStatus } from '@services/margaret.js'
+import { getAiServiceStatus } from '../services/margaret.js'
 
 export const healthRouter = Router()
 

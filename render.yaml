@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: carecompanion-studio-backend
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build:backend
+    startCommand: node packages/backend/dist/index.js
+    healthCheckPath: /api/health/live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 20
+      - key: PORT
+        value: 10000
+      - key: FRONTEND_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_TIMEOUT_MS
+        value: 15000
+      - key: GEMINI_MAX_RETRIES
+        value: 2
+      - key: GEMINI_INPUT_PRICE_PER_MILLION_USD
+        sync: false
+      - key: GEMINI_OUTPUT_PRICE_PER_MILLION_USD
+        sync: false
+      # NOTE: Render's free tier uses ephemeral disk storage. Completed sessions
+      # in ./data/sessions.json will not survive redeploys/restarts unless you
+      # mount a persistent disk on a paid plan and point SESSION_STORE_PATH there.
+      - key: SESSION_STORE_PATH
+        value: ./data/sessions.json
+      - key: SESSION_TTL_MINUTES
+        value: 60
+      - key: SESSION_RETENTION_HOURS
+        value: 24
+      - key: RATE_LIMIT_WINDOW_MS
+        value: 60000
+      - key: RATE_LIMIT_MAX_REQUESTS
+        value: 30

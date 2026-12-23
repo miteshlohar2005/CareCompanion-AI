@@ -122,8 +122,8 @@ export function EndSessionModal({
                   id="end-session-description"
                   className="text-sm text-charcoal-700 leading-relaxed"
                 >
-                  Your conversation and session state will be preserved for the Reflection page and
-                  future automated AI evaluation (Phase 4). You will not be able to send additional
+                  Your conversation and session state will be preserved for automated AI
+                  evaluation on the Reflection page. You will not be able to send additional
                   messages to this session after ending it.
                 </p>
 

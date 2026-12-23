@@ -40,10 +40,17 @@ const resolvedStorePath = rawStorePath
     : path.resolve(backendRoot, rawStorePath)
   : path.join(backendRoot, 'data', 'sessions.json')
 
+const rawFrontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173'
+const allowedOrigins = rawFrontendUrl
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
+
 export const config = {
   port: parsePositiveInt(process.env.PORT, 3001),
   nodeEnv: process.env.NODE_ENV || 'development',
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  frontendUrl: allowedOrigins[0] || 'http://localhost:5173',
+  allowedOrigins,
 
   gemini: {
     apiKey: (process.env.GEMINI_API_KEY || '').trim(),
@@ -70,6 +77,7 @@ export const config = {
     maxDurationMinutes: parsePositiveInt(process.env.MAX_SESSION_DURATION_MINUTES, 30),
     maxMessages: parsePositiveInt(process.env.MAX_SESSION_MESSAGES, 50),
     ttlMinutes: parsePositiveInt(process.env.SESSION_TTL_MINUTES, 60),
+    retentionHours: parsePositiveInt(process.env.SESSION_RETENTION_HOURS, 24),
   },
 
   rateLimit: {

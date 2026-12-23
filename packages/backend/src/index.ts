@@ -1,25 +1,49 @@
 import express, { Request, Response, NextFunction } from 'express'
 import cors from 'cors'
-import { config, isValidGeminiModelName } from '@config/index.js'
-import { healthRouter } from '@routes/health.js'
-import { sessionRouter } from '@routes/session.js'
-import { errorHandler } from '@middleware/errorHandler.js'
-import { requestLogger } from '@middleware/requestLogger.js'
+import { config, isValidGeminiModelName } from './config/index.js'
+import { healthRouter } from './routes/health.js'
+import { sessionRouter } from './routes/session.js'
+import { errorHandler } from './middleware/errorHandler.js'
+import { requestLogger } from './middleware/requestLogger.js'
 
 const app = express()
 const PORT = config.port
 
+app.disable('x-powered-by')
+if (config.nodeEnv === 'production') {
+  app.set('trust proxy', 1)
+}
+
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+  next()
+})
+
 app.use(
   cors({
-    origin: config.frontendUrl,
+    origin: (origin, callback) => {
+      if (!origin) {
+        callback(null, true)
+        return
+      }
+      const normalized = origin.replace(/\/+$/, '')
+      if (config.allowedOrigins.includes(normalized)) {
+        callback(null, true)
+        return
+      }
+      callback(null, false)
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 )
 
-app.use(express.json())
-app.use(express.urlencoded({ extended: true }))
+app.use(express.json({ limit: '32kb' }))
+app.use(express.urlencoded({ extended: true, limit: '32kb' }))
 app.use(requestLogger)
 
 app.get('/', (_req: Request, res: Response) => {

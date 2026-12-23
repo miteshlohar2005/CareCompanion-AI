@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Download, RotateCcw, Loader2, AlertCircle, ChevronDown, RefreshCw } from 'lucide-react'
+import { Download, RotateCcw, Loader2, AlertCircle, ChevronDown, RefreshCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/utils/cn'
 import {
@@ -11,6 +11,7 @@ import {
 import {
   getSession,
   evaluateSession,
+  deleteSession,
   ApiRequestError,
   type SessionStateResponse,
   type EmotionalState,
@@ -66,6 +67,8 @@ export function FeedbackPage() {
   const [isEvaluating, setIsEvaluating] = useState(false)
   const [evaluationError, setEvaluationError] = useState<string | null>(null)
   const [pdfError, setPdfError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   const autoEvalStartedForRef = useRef<string | null>(null)
 
   const runEvaluation = useCallback(async (id: string, retry = false) => {
@@ -158,6 +161,23 @@ export function FeedbackPage() {
     }
   }
 
+  const handleDeleteSession = async () => {
+    if (!sessionId || isDeleting) return
+    setIsDeleting(true)
+    setPdfError(null)
+    try {
+      await deleteSession(sessionId)
+      setConfirmDelete(false)
+      setSession(null)
+      setLoadState('none')
+      navigate('/feedback', { replace: true })
+    } catch (err) {
+      setPdfError(err instanceof Error ? `Could not delete session: ${err.message}` : 'Could not delete session.')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   const hasEvaluation = loadState === 'loaded' && Boolean(session?.evaluation)
 
   return (
@@ -184,6 +204,38 @@ export function FeedbackPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {loadState === 'loaded' && sessionId && (
+            confirmDelete ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => void handleDeleteSession()}
+                  isLoading={isDeleting}
+                >
+                  Confirm delete
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmDelete(false)}
+                  disabled={isDeleting}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmDelete(true)}
+                aria-label="Delete session record"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Delete session
+              </Button>
+            )
+          )}
           <Button
             variant="secondary"
             onClick={handleDownloadReport}

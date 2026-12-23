@@ -38,15 +38,15 @@ export function Footer() {
             <p className="eyebrow">Notice</p>
             <p className="text-xs sm:text-sm text-charcoal-600 leading-relaxed">
               Margaret is a fictional character. No real resident data or photographs are used.
-              Browser-based speech recognition (when integrated) may use external speech services
-              operated by your browser vendor.
+              Browser-based speech recognition may use external speech services operated by your
+              browser vendor.
             </p>
           </div>
         </div>
 
         <div className="mt-8 pt-5 border-t border-ivory-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-charcoal-500">
           <p>&copy; 2026 CareCompanion Studio &middot; Independent educational prototype.</p>
-          <p>Phase 4 complete &mdash; AI dialogue, voice studio, evidence-based evaluation, and PDF reports.</p>
+          <p>Educational simulation only &mdash; not medical advice or clinical certification.</p>
         </div>
       </div>
     </footer>

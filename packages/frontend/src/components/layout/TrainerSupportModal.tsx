@@ -146,7 +146,7 @@ export function TrainerSupportModal({
                     <div className="text-left">
                       <p className="font-medium text-charcoal-900 text-sm">End session</p>
                       <p className="text-xs text-charcoal-500 font-normal">
-                        Conclude this preview and speak with your trainer
+                        Conclude this session and review your reflection
                       </p>
                     </div>
                   </Button>
@@ -159,8 +159,8 @@ export function TrainerSupportModal({
                 </div>
 
                 <p className="pt-3 border-t border-ivory-200 text-[11px] text-charcoal-500 leading-relaxed">
-                  Automated distress detection is not implemented in Phase 1. Opening this dialog
-                  does not notify a trainer automatically.
+                  Automated safety observations are reviewed in your post-session reflection.
+                  Opening this dialog does not notify a trainer automatically.
                 </p>
               </div>
             </div>

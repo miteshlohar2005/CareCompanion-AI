@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { ConsentStatus, SafetyEvent, SafetyEventType } from '@session/types.js'
+import type { ConsentStatus, SafetyEvent, SafetyEventType } from '../session/types.js'
 
 interface SafetyRule {
   type: SafetyEventType

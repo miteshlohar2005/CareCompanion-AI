@@ -1,4 +1,5 @@
-const API_BASE = '/api'
+const rawApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
+const API_BASE = rawApiBaseUrl ? `${rawApiBaseUrl}/api` : '/api'
 
 export type AiServiceState =
   | 'not_configured'
@@ -297,4 +298,11 @@ export async function evaluateSession(
     headers: { 'Content-Type': 'application/json' },
   })
   return handleResponse<EvaluateSessionResponse>(response)
+}
+
+export async function deleteSession(sessionId: string): Promise<{ deleted: true; sessionId: string }> {
+  const response = await fetch(`${API_BASE}/session/${sessionId}`, {
+    method: 'DELETE',
+  })
+  return handleResponse<{ deleted: true; sessionId: string }>(response)
 }

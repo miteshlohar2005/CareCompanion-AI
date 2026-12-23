@@ -691,11 +691,11 @@ export function SimulationPage() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
-        className="grid gap-5 lg:grid-cols-[256px_minmax(0,1fr)_328px] xl:grid-cols-[272px_minmax(0,1fr)_356px] lg:min-h-[calc(100vh-148px)]"
+        className="grid gap-5 lg:grid-cols-[256px_minmax(0,1fr)_328px] xl:grid-cols-[272px_minmax(0,1fr)_356px] lg:h-[calc(100vh-152px)] lg:min-h-[540px]"
       >
         {/* LEFT PANEL */}
         <aside
-          className="hidden lg:block bg-ivory-paper border border-ivory-300 rounded-lg p-5 shadow-soft"
+          className="hidden lg:block bg-ivory-paper border border-ivory-300 rounded-lg p-5 shadow-soft min-h-0 lg:overflow-y-auto"
           aria-label="Scenario context and session controls"
         >
           {contextPanelContent}
@@ -703,7 +703,7 @@ export function SimulationPage() {
 
         {/* CENTER PANEL — Margaret's Training Room & Single Unified Voice/Text Controls */}
         <section
-          className="flex flex-col justify-between gap-3.5 min-w-0"
+          className="flex flex-col justify-between gap-3 min-w-0 min-h-0 lg:overflow-y-auto"
           aria-label="Virtual resident training room"
         >
           <MargaretRoomSceneEnhanced
@@ -748,7 +748,7 @@ export function SimulationPage() {
 
         {/* RIGHT PANEL — Read-Only Live Transcript (no duplicate composer!) */}
         <aside
-          className="hidden lg:flex flex-col min-h-0 lg:h-[calc(100vh-148px)]"
+          className="hidden lg:flex flex-col min-h-0 h-full"
           aria-label="Conversation transcript panel"
         >
           <TranscriptPanel

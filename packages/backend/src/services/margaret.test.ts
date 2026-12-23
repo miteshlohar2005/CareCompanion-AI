@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { isValidGeminiModelName, DEFAULT_GEMINI_MODEL } from '@config/index.js'
+import { isValidGeminiModelName, DEFAULT_GEMINI_MODEL } from '../config/index.js'
 import {
   classifyGeminiError,
   GeminiServiceError,

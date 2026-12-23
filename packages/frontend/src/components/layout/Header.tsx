@@ -96,7 +96,7 @@ export function Header() {
 
             <span className="h-4 w-px bg-ivory-300" aria-hidden="true" />
             <span className="text-[11px] uppercase tracking-[0.14em] text-charcoal-500 whitespace-nowrap">
-              Phase 3 &middot; Voice Studio
+              Voice &amp; Text Training
             </span>
           </div>
 
@@ -139,7 +139,7 @@ export function Header() {
               )
             })}
             <p className="pt-2 px-2 text-[11px] uppercase tracking-[0.14em] text-charcoal-500">
-              Phase 3 &middot; Voice &amp; text AI active
+              Educational simulation &middot; Fictional resident
             </p>
           </div>
         )}

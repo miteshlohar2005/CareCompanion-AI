@@ -55,6 +55,14 @@ export function errorHandler(
     })
   }
 
+  const statusErr = error as Error & { status?: number; statusCode?: number; type?: string }
+  if (statusErr.type === 'entity.too.large' || statusErr.status === 413 || statusErr.statusCode === 413) {
+    return res.status(413).json({
+      status: 'error',
+      message: 'Request payload is too large',
+    })
+  }
+
   console.error('[http] unexpected_error', {
     name: error.name,
   })

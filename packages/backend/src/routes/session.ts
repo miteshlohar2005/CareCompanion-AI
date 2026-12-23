@@ -8,6 +8,7 @@ import {
   appendEmotionalStateHistory,
   appendSafetyEvents,
   endSession,
+  deleteSession,
   addTokenUsage,
   setSessionEvaluation,
   setSessionEvaluationState,
@@ -16,17 +17,17 @@ import {
   releaseEvaluationLock,
   calculateEstimatedCost,
   getTotalTokenUsage,
-} from '@session/index.js'
-import { evaluateSession } from '@evaluation/index.js'
-import { detectSafetyEventsForMessage } from '@evaluation/safety.js'
+} from '../session/index.js'
+import { evaluateSession } from '../evaluation/index.js'
+import { detectSafetyEventsForMessage } from '../evaluation/safety.js'
 import {
   generateMargaretResponse,
   getAiServiceStatus,
   GeminiServiceError,
   isGeminiConfigured,
-} from '@services/margaret.js'
-import { asyncHandler, AppError } from '@middleware/errorHandler.js'
-import { config } from '@config/index.js'
+} from '../services/margaret.js'
+import { asyncHandler, AppError } from '../middleware/errorHandler.js'
+import { config } from '../config/index.js'
 
 export const sessionRouter = Router()
 
@@ -433,5 +434,24 @@ sessionRouter.post(
           : Math.max(0, Math.floor((ended.updatedAt.getTime() - ended.createdAt.getTime()) / 1000)),
       messageCount: ended.messages.length,
     })
+  })
+)
+
+sessionRouter.delete(
+  '/session/:sessionId',
+  rateLimit,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { sessionId } = sessionIdParamSchema.parse(req.params)
+
+    const session = getSession(sessionId)
+    if (!session) {
+      throw new AppError('Session not found', 404)
+    }
+    if (session.evaluationStatus === 'in_progress') {
+      throw new AppError('Cannot delete a session while evaluation is in progress.', 409)
+    }
+
+    deleteSession(sessionId)
+    res.json({ deleted: true, sessionId })
   })
 )
