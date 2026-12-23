@@ -6,29 +6,43 @@ An independent educational healthcare training simulator prototype for practicin
 
 **Phase 1: CareCompanion Studio — Foundation & Editorial Redesign** ✅ Complete
 **Phase 2: Margaret AI Brain & Intelligent Conversation Engine** ✅ Complete
+**Phase 3: Voice Interaction & Character Animation** ✅ Complete
 
 - Monorepo structure with React/Vite/TypeScript frontend and Express/TypeScript backend
 - CareCompanion Studio visual identity: deep forest green (`#173D34`), warm ivory (`#F7F4EC`), muted sage (`#A8B9A5`), charcoal (`#242B27`), and subtle terracotta accents (`#B97860`)
 - Editorial typography pairing `Newsreader` (serif headings) with `Inter` (interface text)
-- Original fictional SVG illustration of Margaret (82) seated in a sunlit residential care room (`MargaretRoomScene`) with armchair, curtains, plants, teacup, book, reading glasses, subtle breathing & blinking animations, and six prepared states (`idle`, `listening`, `speaking`, `hesitant`, `reassured`, `uncomfortable`)
-- Editorial Welcome page introducing Scenario 01: Morning Care, Margaret's human-centered story, estimated duration, numbered learning objectives (`01 Communication`, `02 Consent`, `03 Dignity`), and transparent privacy/fictional disclosure
-- Three-panel desktop Simulation Studio (left scenario context/progress/timer/support, center room scene/captions/voice controls, right live transcript with auto-scroll control & text fallback) with character-first mobile expandable panels
-- Editorial Training Reflection page (`/feedback`) preparing Communication, Consent, Dignity, What went well, Opportunities for improvement, Suggested alternative phrases, session duration, estimated cost, Download report, and Practice again with an honest empty state
-- Backend with Express, TypeScript, health endpoints, CORS, and error handling
-- **Phase 2: Google Gemini AI Integration** — Live structured AI responses for Margaret with emotional state, session stage, consent status, and nonverbal cues
-- **Phase 2: Session Management** — In-memory session store with TTL cleanup, conversation history, message limits, and isolation
-- **Phase 2: Backend API** — Session CRUD endpoints with validation, rate limiting, and error handling
-- **Phase 2: Frontend Integration** — Real AI dialogue in transcript, live emotional state updates, session initialization, and completion flow
+- Original fictional SVG illustration of Margaret (82) seated in a sunlit residential care room (`MargaretRoomScene` / `MargaretRoomSceneEnhanced`) with armchair, curtains, plants, teacup, book, reading glasses, breathing, blinking, and six emotional states (`calm`, `hesitant`, `reassured`, `uncomfortable`, plus `listening` and `speaking`)
+- **Phase 2: Google Gemini AI Integration** — Live structured AI responses (`gemini-3.5-flash-lite`) for Margaret with emotional state, session stage, consent status, and nonverbal cues, plus End Session modal and Reflection metadata persistence
+- **Phase 3: Voice Architecture** — Push-to-talk Web Speech API recognition (`useSpeechRecognition.ts`), browser SpeechSynthesis TTS (`useTextToSpeech.ts`) with English female voice preference (system-dependent, rate `0.9`), unified voice conversation state machine (`useVoiceConversation.ts`), and approximate mouth animation synced to SpeechSynthesis `onBoundary` events (with `prefers-reduced-motion` support)
 
-> **Pending Integration:** Browser speech recognition / synthesis (Phase 3), session persistence (Phase 4), and automated feedback generation (Phase 5) are **not yet integrated**.
+> **Pending Integration:** Automated AI evaluation, scoring, qualitative feedback generation, and report download are planned for Phase 4.
+
+## Voice Architecture & Controls (Phase 3)
+
+- **Active STT Provider:** Browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, `en-US`, push-to-talk). Supported in Chrome and Edge; unsupported browsers fall back to text input.
+- **Active TTS Provider:** Browser `window.speechSynthesis` (no mandatory paid cloud TTS required). Selects an available gentle English female voice where possible; voice quality varies by OS/browser and an elderly-sounding voice is not guaranteed.
+- **Cloud TTS:** Optional Gemini Cloud TTS was deferred to avoid delaying Phase 3 on quota/audio setup; browser SpeechSynthesis is the active provider.
+- **Controls:** Mic mute, Push-to-Talk (`Press to Speak`), Speaker mute, Replay last response, Stop speaking, unified text fallback, and accessible End Session confirmation modal.
+- **Animation Sync:** Because browser SpeechSynthesis does not expose a raw audio stream for amplitude analysis, mouth movement is approximately synchronized using SpeechSynthesis start, `onBoundary` events (where supported), and end events.
+- **Known Limitations:** Hands-free mode, phoneme-level lip-sync, and cloud TTS are not included in Phase 3. Raw microphone audio is never stored.
 
 ## Privacy Note (Speech Recognition & AI)
 
-When voice input is integrated in a future phase, CareCompanion AI will request microphone access. **Browser-based speech recognition may transmit audio to external speech-processing services operated by the browser vendor.** Do not assume that all audio is processed locally, and avoid speaking real resident names or sensitive personal information during training.
+When using push-to-talk, CareCompanion Studio requests microphone access on demand and does **not** store raw microphone audio. **Browser-based speech recognition may transmit audio to external speech-processing services operated by the browser vendor.** Do not assume that all audio is processed locally, and avoid speaking real resident names or sensitive personal information during training.
 
-**AI Dialogue (Phase 2):** Text messages sent to Margaret are transmitted to the configured Google Gemini API provider. API keys are stored only on the backend and never exposed to the browser.
+**AI Dialogue (Phase 2/3):** Text and finalized speech transcripts sent to Margaret are transmitted to the configured Google Gemini API provider. API keys are stored only on the backend and never exposed to the browser.
 
 This is a fictional educational simulation. No real residents, personal information, or medical data are involved. The simulator does not provide medical advice and should not be used for clinical decision-making.
+
+## Manual Phase 3 Testing Checklist
+
+1. Open `http://localhost:5173/simulation` with backend running on `http://localhost:3001`.
+2. Confirm `Backend Connected` and `AI Configured (unverified)` appear.
+3. Click **Press to Speak**, grant microphone permission, say *"Good morning Margaret, my name is Sam"*, and confirm interim/final transcription submits once.
+4. Confirm Margaret replies with live Gemini dialogue, speaks via browser SpeechSynthesis, and her expression/mouth animate subtly.
+5. Test **Replay**, **Stop** (while speaking), **Mute speaker**, **Mute mic**, and a typed follow-up asking Margaret your name.
+6. Confirm **End Session** opens the custom editorial modal, **Continue session** preserves the session, and confirming navigates to `/feedback?sessionId=...` with actual duration, message count, emotion, consent status, and saved transcript (surviving refresh).
+7. Click **Practice again** and confirm voice state and transcript reset cleanly.
 
 ## Architecture
 

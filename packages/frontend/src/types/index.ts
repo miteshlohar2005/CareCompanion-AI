@@ -68,3 +68,30 @@ export interface TrainerSupportData {
 }
 
 export type VoiceWaveformState = 'idle' | 'listening' | 'thinking' | 'speaking'
+
+// Phase 2 types
+export type EmotionalState = 'calm' | 'hesitant' | 'reassured' | 'uncomfortable'
+export type SessionStage = 'greeting' | 'rapport' | 'morning_care' | 'wrap_up'
+export type ConsentStatus = 'unknown' | 'undecided' | 'granted' | 'refused'
+
+// Phase 3 types
+export type VoiceConversationState =
+  | 'idle'
+  | 'requesting_permission'
+  | 'listening'
+  | 'transcribing'
+  | 'thinking'
+  | 'speaking'
+  | 'muted'
+  | 'error'
+  | 'session_ended'
+
+export type VoiceAnimationState =
+  | 'idle'
+  | 'listening'
+  | 'thinking'
+  | 'speaking'
+  | 'calm'
+  | 'hesitant'
+  | 'reassured'
+  | 'uncomfortable'

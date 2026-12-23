@@ -3,36 +3,36 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { cn } from '@/utils/cn'
 import {
-  Mic,
-  MicOff,
-  Volume2,
-  VolumeX,
-  RotateCcw,
-  Square,
   LifeBuoy,
   LogOut,
   ChevronDown,
   ChevronUp,
   AlertCircle,
-  Loader2,
 } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { MargaretRoomScene } from '@/components/simulation/MargaretRoomScene'
+import { MargaretRoomSceneEnhanced } from '@/components/simulation/MargaretRoomSceneEnhanced'
 import { AVATAR_STATE_META } from '@/components/simulation/residentAvatarStates'
-import { VoiceWaveform } from '@/components/simulation/VoiceWaveform'
 import { TranscriptPanel } from '@/components/simulation/TranscriptPanel'
 import { TrainerSupportModal } from '@/components/layout/TrainerSupportModal'
 import { EndSessionModal } from '@/components/layout/EndSessionModal'
-import type { Message, SessionState, ResidentProfile, ResidentAvatarState } from '@/types'
+import { VoiceControls } from '@/components/simulation/VoiceControls'
+import { useVoiceConversation } from '@/hooks/useVoiceConversation'
+import type {
+  Message,
+  SessionState,
+  ResidentProfile,
+  ResidentAvatarState,
+  EmotionalState,
+  SessionStage,
+  ConsentStatus,
+  VoiceConversationState,
+  VoiceAnimationState,
+} from '@/types'
 import {
   getReadiness,
   startSession,
   sendMessage,
   endSession,
   type AiServiceState,
-  type EmotionalState,
-  type SessionStage,
-  type ConsentStatus,
 } from '@/services/api'
 
 const RESIDENT_PROFILE: ResidentProfile = {
@@ -70,16 +70,48 @@ function mapEmotionToAvatarState(emotion: EmotionalState): ResidentAvatarState {
   return emotion === 'calm' ? 'idle' : emotion
 }
 
+function mapVoiceStateToSessionState(voiceState: VoiceConversationState): SessionState {
+  switch (voiceState) {
+    case 'listening':
+    case 'transcribing':
+      return 'listening'
+    case 'thinking':
+      return 'thinking'
+    case 'speaking':
+      return 'speaking'
+    case 'session_ended':
+      return 'ended'
+    default:
+      return 'idle'
+  }
+}
+
+function mapVoiceStateToAnimationState(
+  voiceState: VoiceConversationState,
+  emotion: EmotionalState
+): VoiceAnimationState {
+  switch (voiceState) {
+    case 'listening':
+    case 'transcribing':
+      return 'listening'
+    case 'thinking':
+      return 'thinking'
+    case 'speaking':
+      return 'speaking'
+    default:
+      return emotion
+  }
+}
+
 export function SimulationPage() {
   const navigate = useNavigate()
+
   const [sessionState, setSessionState] = useState<SessionState>('idle')
   const [margaretEmotion, setMargaretEmotion] = useState<EmotionalState>('calm')
   const [sessionStage, setSessionStage] = useState<SessionStage>('greeting')
   const [consentStatus, setConsentStatus] = useState<ConsentStatus>('unknown')
   const [lastNonverbalCue, setLastNonverbalCue] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE])
-  const [isMuted, setIsMuted] = useState(false)
-  const [isVoiceMuted, setIsVoiceMuted] = useState(false)
   const [isBackendOnline, setIsBackendOnline] = useState(false)
   const [aiServiceState, setAiServiceState] = useState<AiServiceState>('not_configured')
   const [aiVerified, setAiVerified] = useState(false)
@@ -93,18 +125,143 @@ export function SimulationPage() {
   const [isSending, setIsSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
 
-  // Mobile expandable panels
   const [mobileTranscriptOpen, setMobileTranscriptOpen] = useState(false)
   const [mobileContextOpen, setMobileContextOpen] = useState(false)
 
   const timerRef = useRef<number | null>(null)
   const timeoutRefs = useRef<number[]>([])
   const initInFlightRef = useRef(false)
+  const sessionIdRef = useRef<string | null>(null)
+  sessionIdRef.current = sessionId
+  const sessionStartTimeRef = useRef<Date | null>(null)
+  sessionStartTimeRef.current = sessionStartTime
+  const speakRef = useRef<(text: string) => Promise<void>>(async () => {})
+  const isTtsSupportedRef = useRef(false)
+  const isSpeakerMutedRef = useRef(false)
+  const speakingCaptionHoldRef = useRef(false)
 
   const clearScheduledTimeouts = useCallback(() => {
     timeoutRefs.current.forEach((id) => window.clearTimeout(id))
     timeoutRefs.current = []
+    speakingCaptionHoldRef.current = false
   }, [])
+
+  // Unified message pipeline used by BOTH voice transcription and text fallback
+  const submitLearnerMessage = useCallback(
+    async (rawText: string) => {
+      const trimmed = rawText.trim()
+      const activeSessionId = sessionIdRef.current
+      if (!activeSessionId || !trimmed) return
+
+      setIsSending(true)
+      setSendError(null)
+      setSessionState('thinking')
+
+      try {
+        const response = await sendMessage(activeSessionId, trimmed)
+
+        // Commit both turns and state updates ONLY after the backend confirms a valid AI response
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: response.userMessage.id,
+            role: 'user',
+            content: response.userMessage.content,
+            timestamp: new Date(response.userMessage.timestamp),
+            isFinal: true,
+          },
+          {
+            id: response.margaretResponse.id ?? crypto.randomUUID(),
+            role: 'resident',
+            content: response.margaretResponse.reply,
+            timestamp: response.margaretResponse.timestamp
+              ? new Date(response.margaretResponse.timestamp)
+              : new Date(),
+            isFinal: true,
+          },
+        ])
+
+        setMargaretEmotion(response.sessionState.emotionalState)
+        setSessionStage(response.sessionState.sessionStage)
+        setConsentStatus(response.sessionState.consentStatus)
+        setLastNonverbalCue(response.margaretResponse.nonverbalCue)
+        setAiServiceState('connected')
+        setAiVerified(true)
+        setTextInput('')
+
+        if (!sessionStartTimeRef.current) {
+          setSessionStartTime(new Date())
+        }
+
+        // Display speaking caption immediately and speak via TTS when supported and unmuted
+        clearScheduledTimeouts()
+        setSessionState('speaking')
+
+        if (isTtsSupportedRef.current && !isSpeakerMutedRef.current) {
+          speakingCaptionHoldRef.current = false
+          await speakRef.current(response.margaretResponse.reply)
+        } else {
+          // Keep the caption visible briefly when audio output is muted or unsupported
+          speakingCaptionHoldRef.current = true
+          await speakRef.current(response.margaretResponse.reply)
+          const speakingTimer = window.setTimeout(() => {
+            speakingCaptionHoldRef.current = false
+            setSessionState('idle')
+          }, 2200)
+          timeoutRefs.current.push(speakingTimer)
+        }
+      } catch (error) {
+        setTextInput(trimmed)
+        setAiServiceState('error')
+        setAiVerified(false)
+        setSendError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to reach Margaret right now. Please try again.'
+        )
+        setSessionState('idle')
+        throw error
+      } finally {
+        setIsSending(false)
+      }
+    },
+    [clearScheduledTimeouts]
+  )
+
+  const {
+    state: voiceState,
+    isMicMuted,
+    isSpeakerMuted,
+    interimTranscript,
+    finalTranscript,
+    lastError: voiceError,
+    hasLastResponse,
+    speechPulse,
+    isSttSupported,
+    isTtsSupported,
+    selectedVoiceName,
+    startListening,
+    stopListening,
+    toggleMicMute,
+    toggleSpeakerMute,
+    replayLastResponse,
+    stopSpeaking,
+    sendTextMessage,
+    speakMargaretResponse,
+    clearError: clearVoiceError,
+    handleSessionEnd,
+    resetVoiceSession,
+  } = useVoiceConversation({
+    onSendMessage: submitLearnerMessage,
+    onStateChange: (newState) => {
+      if (newState === 'idle' && speakingCaptionHoldRef.current) return
+      setSessionState(mapVoiceStateToSessionState(newState))
+    },
+  })
+
+  speakRef.current = speakMargaretResponse
+  isTtsSupportedRef.current = isTtsSupported
+  isSpeakerMutedRef.current = isSpeakerMuted
 
   const checkBackendReadiness = useCallback(async () => {
     const readiness = await getReadiness()
@@ -121,11 +278,13 @@ export function SimulationPage() {
   }, [])
 
   useEffect(() => {
-    checkBackendReadiness()
+    void checkBackendReadiness()
   }, [checkBackendReadiness])
 
   useEffect(() => {
-    return () => clearScheduledTimeouts()
+    return () => {
+      clearScheduledTimeouts()
+    }
   }, [clearScheduledTimeouts])
 
   useEffect(() => {
@@ -184,6 +343,7 @@ export function SimulationPage() {
       setSessionState('idle')
       setSessionStartTime(null)
       setElapsedTime(0)
+      resetVoiceSession()
     } catch (error) {
       setSendError(
         error instanceof Error
@@ -193,83 +353,24 @@ export function SimulationPage() {
     } finally {
       initInFlightRef.current = false
     }
-  }, [canStartAiSession])
+  }, [canStartAiSession, resetVoiceSession])
 
   useEffect(() => {
     if (canStartAiSession && !sessionId && !initInFlightRef.current) {
-      initializeSession()
+      void initializeSession()
     }
   }, [canStartAiSession, sessionId, initializeSession])
 
   const handleSendText = useCallback(
     async (text: string) => {
-      const trimmed = text.trim()
-      if (!sessionId || isSending || !trimmed) return
-
-      setIsSending(true)
-      setSendError(null)
-      setSessionState('thinking')
-
       try {
-        const response = await sendMessage(sessionId, trimmed)
-
-        // Commit both turns and state updates ONLY after the server confirms a valid AI response.
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: response.userMessage.id,
-            role: 'user',
-            content: response.userMessage.content,
-            timestamp: new Date(response.userMessage.timestamp),
-            isFinal: true,
-          },
-          {
-            id: response.margaretResponse.id ?? crypto.randomUUID(),
-            role: 'resident',
-            content: response.margaretResponse.reply,
-            timestamp: response.margaretResponse.timestamp
-              ? new Date(response.margaretResponse.timestamp)
-              : new Date(),
-            isFinal: true,
-          },
-        ])
-
-        setMargaretEmotion(response.sessionState.emotionalState)
-        setSessionStage(response.sessionState.sessionStage)
-        setConsentStatus(response.sessionState.consentStatus)
-        setLastNonverbalCue(response.margaretResponse.nonverbalCue)
-        setAiServiceState('connected')
-        setAiVerified(true)
-        setTextInput('')
-
-        if (!sessionStartTime) {
-          setSessionStartTime(new Date())
-        }
-
-        setSessionState('speaking')
-        const speakingTimer = window.setTimeout(() => setSessionState('idle'), 2200)
-        timeoutRefs.current.push(speakingTimer)
-      } catch (error) {
-        // Keep the user's draft intact in the input and do not advance stage or append duplicate messages.
-        setTextInput(trimmed)
-        setAiServiceState('error')
-        setAiVerified(false)
-        setSendError(
-          error instanceof Error
-            ? error.message
-            : 'Unable to reach Margaret right now. Please try again.'
-        )
-        setSessionState('idle')
-      } finally {
-        setIsSending(false)
+        await sendTextMessage(text)
+      } catch {
+        // Error state already set inside submitLearnerMessage
       }
     },
-    [sessionId, isSending, sessionStartTime]
+    [sendTextMessage]
   )
-
-  const handleReplay = useCallback(() => {
-    // Voice synthesis replay will be implemented in Phase 3
-  }, [])
 
   const handleRequestEndSession = useCallback(() => {
     if (!sessionId || sessionState === 'ended') return
@@ -281,6 +382,7 @@ export function SimulationPage() {
 
     setIsEndingSession(true)
     clearScheduledTimeouts()
+    handleSessionEnd()
 
     try {
       await endSession(sessionId)
@@ -303,10 +405,11 @@ export function SimulationPage() {
     } finally {
       setIsEndingSession(false)
     }
-  }, [sessionId, isEndingSession, clearScheduledTimeouts, navigate])
+  }, [sessionId, isEndingSession, clearScheduledTimeouts, handleSessionEnd, navigate])
 
   const handleRestartSession = useCallback(() => {
     clearScheduledTimeouts()
+    resetVoiceSession()
     setMessages([INITIAL_MESSAGE])
     setSessionState('idle')
     setMargaretEmotion('calm')
@@ -315,26 +418,15 @@ export function SimulationPage() {
     setLastNonverbalCue(null)
     setSessionStartTime(null)
     setElapsedTime(0)
-    setIsMuted(false)
-    setIsVoiceMuted(false)
     setSendError(null)
     setSessionId(null)
-    // Setting sessionId to null triggers the initialization effect once if canStartAiSession is true.
-  }, [clearScheduledTimeouts])
+  }, [clearScheduledTimeouts, resetVoiceSession])
 
   const handleExitSession = useCallback(() => {
     clearScheduledTimeouts()
+    handleSessionEnd()
     navigate('/')
-  }, [clearScheduledTimeouts, navigate])
-
-  const waveformState =
-    sessionState === 'listening'
-      ? 'listening'
-      : sessionState === 'thinking'
-        ? 'thinking'
-        : sessionState === 'speaking'
-          ? 'speaking'
-          : 'idle'
+  }, [clearScheduledTimeouts, handleSessionEnd, navigate])
 
   const baseEmotionAvatarState = mapEmotionToAvatarState(margaretEmotion)
   const displayedAvatarState: ResidentAvatarState =
@@ -354,7 +446,7 @@ export function SimulationPage() {
   const lastResidentMessage = [...messages].reverse().find((m) => m.role === 'resident')
   const liveCaption =
     sessionState === 'listening'
-      ? 'Listening to you…'
+      ? interimTranscript || 'Listening to you…'
       : sessionState === 'thinking'
         ? 'Margaret pauses thoughtfully…'
         : sessionState === 'speaking' && lastResidentMessage
@@ -394,8 +486,8 @@ export function SimulationPage() {
   const isSessionReady = isBackendOnline && canStartAiSession && Boolean(sessionId)
 
   const contextPanelContent = (
-    <div className="flex flex-col h-full justify-between gap-6">
-      <div className="space-y-6">
+    <div className="flex flex-col h-full justify-between gap-5">
+      <div className="space-y-5">
         {/* Scenario Identity */}
         <div className="space-y-1">
           <p className="eyebrow">Scenario 01</p>
@@ -403,7 +495,7 @@ export function SimulationPage() {
             Morning Care
           </h1>
           <p className="text-xs text-charcoal-500">
-            Estimated 8&ndash;12 min &middot; Text AI active &middot; Voice pending
+            Estimated 8&ndash;12 min &middot; Voice &amp; text AI active
           </p>
         </div>
 
@@ -499,7 +591,7 @@ export function SimulationPage() {
       </div>
 
       {/* Bottom Utility Actions */}
-      <div className="pt-4 border-t border-ivory-200 space-y-2">
+      <div className="pt-4 border-t border-ivory-200 space-y-1.5">
         <button
           type="button"
           onClick={() => setShowTrainerSupport(true)}
@@ -535,7 +627,10 @@ export function SimulationPage() {
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span
-              className={cn('h-2 w-2 rounded-full', isBackendOnline ? 'bg-sage-600' : 'bg-ivory-400')}
+              className={cn(
+                'h-2 w-2 rounded-full',
+                isBackendOnline ? 'bg-sage-600' : 'bg-ivory-400'
+              )}
               aria-hidden="true"
             />
             <span>{isBackendOnline ? 'Backend Connected' : 'Backend Offline'}</span>
@@ -569,7 +664,7 @@ export function SimulationPage() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
-        className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)_330px] xl:grid-cols-[276px_minmax(0,1fr)_360px] lg:min-h-[calc(100vh-148px)]"
+        className="grid gap-5 lg:grid-cols-[256px_minmax(0,1fr)_328px] xl:grid-cols-[272px_minmax(0,1fr)_356px] lg:min-h-[calc(100vh-148px)]"
       >
         {/* LEFT PANEL */}
         <aside
@@ -579,114 +674,52 @@ export function SimulationPage() {
           {contextPanelContent}
         </aside>
 
-        {/* CENTER PANEL */}
+        {/* CENTER PANEL — Margaret's Training Room & Single Unified Voice/Text Controls */}
         <section
-          className="flex flex-col justify-between gap-4 min-w-0"
+          className="flex flex-col justify-between gap-3.5 min-w-0"
           aria-label="Virtual resident training room"
         >
-          <div className="space-y-3">
-            <MargaretRoomScene
-              state={displayedAvatarState}
-              variant="studio"
-              showCaption
-              captionText={liveCaption}
-            />
-          </div>
+          <MargaretRoomSceneEnhanced
+            state={displayedAvatarState}
+            variant="studio"
+            showCaption
+            captionText={liveCaption}
+            voiceInteractionState={mapVoiceStateToAnimationState(voiceState, margaretEmotion)}
+            isSpeaking={sessionState === 'speaking'}
+            speechPulse={speechPulse}
+          />
 
-          <div className="rounded-lg bg-ivory-paper border border-ivory-300 px-4 py-4 sm:px-6 shadow-soft space-y-3">
-            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-              <div className="hidden sm:flex items-center pr-2 border-r border-ivory-300">
-                <VoiceWaveform state={waveformState} size="sm" barCount={4} />
-              </div>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsMuted((prev) => !prev)}
-                disabled={!isSessionReady || sessionState === 'ended'}
-                aria-pressed={isMuted}
-                aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-                className="rounded-full h-11 w-11 p-0"
-              >
-                {isMuted ? (
-                  <MicOff className="h-4 w-4 text-terracotta-700" aria-hidden="true" />
-                ) : (
-                  <Mic className="h-4 w-4 text-charcoal-700" aria-hidden="true" />
-                )}
-              </Button>
-
-              <button
-                type="button"
-                disabled
-                aria-label="Voice recognition pending integration"
-                className="inline-flex items-center justify-center gap-2.5 h-14 px-7 rounded-full text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory-paper opacity-45 cursor-not-allowed shadow-soft bg-charcoal-200 text-charcoal-500"
-              >
-                <Mic className="h-5 w-5" aria-hidden="true" />
-                <span>Voice pending</span>
-              </button>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsVoiceMuted((prev) => !prev)}
-                disabled={!isSessionReady || sessionState === 'ended'}
-                aria-pressed={isVoiceMuted}
-                aria-label={isVoiceMuted ? 'Unmute audio output' : 'Mute audio output'}
-                className="rounded-full h-11 w-11 p-0"
-              >
-                {isVoiceMuted ? (
-                  <VolumeX className="h-4 w-4 text-terracotta-700" aria-hidden="true" />
-                ) : (
-                  <Volume2 className="h-4 w-4 text-charcoal-700" aria-hidden="true" />
-                )}
-              </Button>
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleReplay}
-                disabled={!isSessionReady || sessionState !== 'speaking'}
-                aria-label="Replay last response"
-                className="rounded-full h-11 px-3"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline text-xs">Replay</span>
-              </Button>
-
-              <div className="w-full sm:w-auto sm:pl-3 sm:border-l sm:border-ivory-300 flex items-center justify-center gap-2">
-                {sessionState === 'ended' && (
-                  <Button variant="secondary" size="sm" onClick={handleRestartSession}>
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Restart
-                  </Button>
-                )}
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={handleRequestEndSession}
-                  disabled={!sessionId || sessionState === 'ended' || isEndingSession}
-                >
-                  <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                  End Session
-                </Button>
-              </div>
-            </div>
-
-            <p className="text-center text-[11px] text-charcoal-500 leading-relaxed">
-              Voice recognition and synthesis are pending integration (Phase 3). Text dialogue
-              with Margaret is active via the transcript panel.
-            </p>
-
-            {isSending && (
-              <div className="flex items-center justify-center gap-2 text-[11px] text-charcoal-500">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-forest-700" aria-hidden="true" />
-                Margaret is thinking&hellip;
-              </div>
-            )}
-          </div>
+          <VoiceControls
+            sessionState={voiceState}
+            isMicMuted={isMicMuted}
+            isSpeakerMuted={isSpeakerMuted}
+            isSttSupported={isSttSupported}
+            isTtsSupported={isTtsSupported}
+            hasLastResponse={hasLastResponse}
+            selectedVoiceName={selectedVoiceName}
+            interimTranscript={interimTranscript}
+            finalTranscript={finalTranscript}
+            isSending={isSending}
+            isSessionReady={isSessionReady}
+            lastError={sendError ? null : voiceError}
+            onStartListening={startListening}
+            onStopListening={stopListening}
+            onToggleMicMute={toggleMicMute}
+            onToggleSpeakerMute={toggleSpeakerMute}
+            onReplay={replayLastResponse}
+            onStopSpeaking={stopSpeaking}
+            onSendText={(text) => {
+              void handleSendText(text)
+            }}
+            onClearError={clearVoiceError}
+            onRequestEndSession={handleRequestEndSession}
+            onRestartSession={handleRestartSession}
+            textInput={textInput}
+            onTextInputChange={setTextInput}
+          />
         </section>
 
-        {/* RIGHT PANEL */}
+        {/* RIGHT PANEL — Read-Only Live Transcript (no duplicate composer!) */}
         <aside
           className="hidden lg:flex flex-col min-h-0 lg:h-[calc(100vh-148px)]"
           aria-label="Conversation transcript panel"
@@ -696,10 +729,7 @@ export function SimulationPage() {
             currentState={sessionState}
             isConnected={isSessionReady}
             isSending={isSending}
-            textInput={textInput}
-            onTextInputChange={setTextInput}
-            onSendText={handleSendText}
-            showComposer
+            showComposer={false}
             className="h-full"
           />
         </aside>
@@ -733,10 +763,7 @@ export function SimulationPage() {
                   currentState={sessionState}
                   isConnected={isSessionReady}
                   isSending={isSending}
-                  textInput={textInput}
-                  onTextInputChange={setTextInput}
-                  onSendText={handleSendText}
-                  showComposer
+                  showComposer={false}
                   className="border-0 rounded-none shadow-none max-h-[420px]"
                 />
               </div>
@@ -783,7 +810,9 @@ export function SimulationPage() {
         isOpen={showEndSessionModal}
         isEnding={isEndingSession}
         onCancel={() => setShowEndSessionModal(false)}
-        onConfirm={handleConfirmEndSession}
+        onConfirm={() => {
+          void handleConfirmEndSession()
+        }}
       />
     </div>
   )

@@ -31,7 +31,7 @@ const practiceAreas = [
 const sessionSequence = [
   { numeral: 'i.', label: 'Read the context', note: 'Meet Margaret and understand the morning setting.' },
   { numeral: 'ii.', label: 'Open the studio', note: 'Enter a calm, private conversation room.' },
-  { numeral: 'iii.', label: 'Hold the conversation', note: 'Write naturally to Margaret via live AI dialogue; voice is pending.' },
+  { numeral: 'iii.', label: 'Hold the conversation', note: 'Speak using push-to-talk or write naturally to Margaret.' },
   { numeral: 'iv.', label: 'Reflect on practice', note: 'Review communication, consent, and dignity notes.' },
 ]
 
@@ -99,8 +99,8 @@ export function WelcomePage() {
           </div>
 
           <p className="text-xs text-charcoal-500 leading-relaxed">
-            Phase 2 studio: live AI text conversation with Margaret is integrated via the backend.
-            Voice recognition and synthesis remain pending for Phase 3.
+            Phase 3 studio: live Gemini AI dialogue, push-to-talk microphone input, and browser
+            speech playback are integrated. Automated evaluation remains pending for Phase 4.
           </p>
         </div>
 
@@ -205,8 +205,7 @@ export function WelcomePage() {
               Microphone &amp; Privacy Notice
             </h2>
             <p className="text-sm text-charcoal-700 leading-relaxed">
-              Voice features are <strong>pending integration</strong> (Phase 3) and are currently inactive.
-              Once enabled, microphone access will be required, and{' '}
+              Push-to-talk voice input requests microphone access when you start speaking, and{' '}
               <strong>
                 browser-based speech recognition may transmit audio to external speech services
               </strong>{' '}
