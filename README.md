@@ -63,7 +63,7 @@ CareCompanion-AI/
 
 ## Local Installation
 
-Requires **Node.js >= 20.0.0**.
+Requires **Node.js >= 22.0.0**.
 
 ```bash
 npm install
@@ -188,7 +188,7 @@ npm run build
 
 1. Push the repository to GitHub (confirm `.env` and `packages/backend/data/` are not tracked).
 2. In Render, create a **Blueprint** (auto-reads [render.yaml](render.yaml)) or a **Web Service** targeting this repo:
-   - **Build command:** `npm ci && npm run build:backend`
+   - **Build command:** `npm ci --include=dev && npm run build:backend`
    - **Start command:** `node packages/backend/dist/index.js`
    - **Health check path:** `/api/health/live`
 3. Set required environment variables in Render Dashboard:
@@ -200,7 +200,7 @@ npm run build
 ### Frontend (Vercel)
 
 1. Import the repository in Vercel. The root [vercel.json](vercel.json) configures:
-   - **Install command:** `npm ci`
+   - **Install command:** `npm ci --include=dev`
    - **Build command:** `npm run build:frontend`
    - **Output directory:** `packages/frontend/dist`
    - **SPA rewrites:** routes `/simulation`, `/feedback`, etc. to `/index.html`

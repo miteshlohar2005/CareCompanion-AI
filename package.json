@@ -28,7 +28,7 @@
     "concurrently": "^8.2.2"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "dependencies": {
     "@google/genai": "^3.12.0"
