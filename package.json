@@ -1,0 +1,33 @@
+{
+  "name": "carecompanion-ai",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "install:all": "npm install",
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "npm run dev --workspace=packages/frontend",
+    "dev:backend": "npm run dev --workspace=packages/backend",
+    "build": "npm run build --workspaces",
+    "build:frontend": "npm run build --workspace=packages/frontend",
+    "build:backend": "npm run build --workspace=packages/backend",
+    "lint": "npm run lint --workspaces",
+    "lint:frontend": "npm run lint --workspace=packages/frontend",
+    "lint:backend": "npm run lint --workspace=packages/backend",
+    "typecheck": "npm run typecheck --workspaces",
+    "typecheck:frontend": "npm run typecheck --workspace=packages/frontend",
+    "typecheck:backend": "npm run typecheck --workspace=packages/backend",
+    "test": "npm run test --workspaces",
+    "test:frontend": "npm run test --workspace=packages/frontend",
+    "test:backend": "npm run test --workspace=packages/backend",
+    "test:coverage": "npm run test:coverage --workspaces"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

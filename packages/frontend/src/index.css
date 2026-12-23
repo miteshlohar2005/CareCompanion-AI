@@ -1,0 +1,137 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-forest: #173D34;
+    --color-ivory: #F7F4EC;
+    --color-paper: #FCFBF7;
+    --color-sage: #A8B9A5;
+    --color-charcoal: #242B27;
+    --color-terracotta: #B97860;
+    --color-rule: #DED8CC;
+  }
+
+  * {
+    border-color: var(--color-rule);
+  }
+
+  html {
+    @apply scroll-smooth;
+    background-color: var(--color-ivory);
+  }
+
+  body {
+    background-color: var(--color-ivory);
+    color: var(--color-charcoal);
+    @apply font-sans antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  h1, h2, h3 {
+    font-feature-settings: 'liga' 1, 'kern' 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .editorial-rule {
+    @apply border-t border-ivory-300;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-medium uppercase tracking-[0.18em] text-charcoal-500;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory-50 disabled:opacity-45 disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn bg-forest-800 text-ivory-50 hover:bg-forest-900 focus-visible:ring-forest-700 shadow-soft;
+  }
+
+  .btn-secondary {
+    @apply btn bg-ivory-paper text-charcoal-900 hover:bg-ivory-100 border border-ivory-300 focus-visible:ring-forest-700;
+  }
+
+  .btn-ghost {
+    @apply btn bg-transparent text-charcoal-700 hover:bg-ivory-100 focus-visible:ring-forest-700;
+  }
+
+  .btn-danger {
+    @apply btn bg-terracotta-50 text-terracotta-800 hover:bg-terracotta-100 border border-terracotta-200 focus-visible:ring-terracotta-500;
+  }
+
+  .card {
+    @apply bg-ivory-paper rounded-lg border border-ivory-300 shadow-soft;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-ivory-300 bg-white px-3.5 py-2.5 text-charcoal-900 placeholder-charcoal-400 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:border-forest-700 disabled:bg-ivory-100 disabled:text-charcoal-400 disabled:cursor-not-allowed;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[11px] font-medium tracking-wide;
+  }
+
+  .badge-teal {
+    @apply badge bg-forest-50 text-forest-800 border border-forest-200;
+  }
+
+  .badge-sage {
+    @apply badge bg-sage-50 text-sage-800 border border-sage-200;
+  }
+
+  .badge-navy {
+    @apply badge bg-ivory-100 text-charcoal-700 border border-ivory-300;
+  }
+
+  .link {
+    @apply text-forest-800 hover:text-terracotta-700 underline underline-offset-4 decoration-ivory-400 hover:decoration-terracotta-400 transition-colors duration-150;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #C9C0B0 transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: #C9C0B0;
+    border-radius: 3px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: #A8B9A5;
+  }
+}
