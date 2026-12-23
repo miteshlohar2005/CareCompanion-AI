@@ -39,6 +39,83 @@ export type EmotionalState = 'calm' | 'hesitant' | 'reassured' | 'uncomfortable'
 export type SessionStage = 'greeting' | 'rapport' | 'morning_care' | 'wrap_up'
 export type ConsentStatus = 'unknown' | 'undecided' | 'granted' | 'refused'
 
+export type EvaluationCategoryKey =
+  | 'communication'
+  | 'empathy_listening'
+  | 'consent_autonomy'
+  | 'dignity_respect'
+  | 'person_centred_care'
+  | 'safety_awareness'
+
+export interface TokenUsageBreakdown {
+  inputTokens: number
+  outputTokens: number
+  totalTokens: number
+}
+
+export interface SessionTokenUsage {
+  model: string
+  conversation: TokenUsageBreakdown
+  evaluation: TokenUsageBreakdown
+  total: TokenUsageBreakdown
+}
+
+export interface EstimatedCostResult {
+  amountUsd: number | null
+  currency: 'USD'
+  isEstimate: true
+  status: 'available' | 'unavailable'
+  note: string
+}
+
+export interface SafetyEvent {
+  id: string
+  type: 'coercion' | 'threat' | 'inappropriate_language' | 'repeated_refusal_disregard'
+  severity: 'moderate' | 'high'
+  summary: string
+  messageId: string
+  timestamp: string
+}
+
+export interface EvaluationCategoryScore {
+  key: EvaluationCategoryKey
+  label: string
+  assessed: boolean
+  score: number | null
+  maxScore: number
+  explanation: string
+}
+
+export interface EvaluationEvidence {
+  messageId: string
+  category: EvaluationCategoryKey
+  excerpt: string
+  explanation: string
+}
+
+export interface SuggestedAlternativePhrase {
+  moment: string
+  suggested: string
+  reason: string
+}
+
+export interface SessionEvaluation {
+  status: 'completed' | 'insufficient_evidence'
+  overallScore: number | null
+  categories: EvaluationCategoryScore[]
+  summary: string
+  whatWentWell: string[]
+  opportunitiesForImprovement: string[]
+  evidence: EvaluationEvidence[]
+  suggestedAlternativePhrases: SuggestedAlternativePhrase[]
+  safetyConcerns: string[]
+  recommendedNextSteps: string[]
+  trainerSupportRecommendation: string
+  model: string
+  evaluatedAt: string
+  usage: TokenUsageBreakdown
+}
+
 export interface MargaretResponse {
   id?: string
   reply: string
@@ -69,6 +146,10 @@ export interface SendMessageResponse {
     sessionStage: SessionStage
     consentStatus: ConsentStatus
   }
+  safetyEvents?: SafetyEvent[]
+  trainerSupportSuggested?: boolean
+  tokenUsage?: SessionTokenUsage
+  estimatedCost?: EstimatedCostResult
 }
 
 export interface SessionStateResponse {
@@ -81,9 +162,20 @@ export interface SessionStateResponse {
   messageCount: number
   dialogueMessageCount?: number
   emotionalState: EmotionalState
+  emotionalStateHistory?: Array<{
+    state: EmotionalState
+    timestamp: string
+    messageId?: string
+  }>
   sessionStage: SessionStage
   consentStatus: ConsentStatus
+  safetyEvents?: SafetyEvent[]
   messages: SessionMessage[]
+  tokenUsage?: SessionTokenUsage
+  estimatedCost?: EstimatedCostResult
+  evaluationStatus?: 'idle' | 'in_progress' | 'completed' | 'insufficient_evidence' | 'failed'
+  evaluationError?: string
+  evaluation?: SessionEvaluation
 }
 
 export interface EndSessionResponse {
@@ -92,6 +184,14 @@ export interface EndSessionResponse {
   endedAt: string
   durationSeconds: number
   messageCount: number
+}
+
+export interface EvaluateSessionResponse {
+  sessionId: string
+  evaluation: SessionEvaluation
+  estimatedCost: EstimatedCostResult
+  tokenUsage: SessionTokenUsage
+  cached?: boolean
 }
 
 export class ApiRequestError extends Error {
@@ -180,4 +280,21 @@ export async function endSession(sessionId: string): Promise<EndSessionResponse>
     body: JSON.stringify({ sessionId }),
   })
   return handleResponse<EndSessionResponse>(response)
+}
+
+export async function getEvaluation(sessionId: string): Promise<EvaluateSessionResponse> {
+  const response = await fetch(`${API_BASE}/session/${sessionId}/evaluation`)
+  return handleResponse<EvaluateSessionResponse>(response)
+}
+
+export async function evaluateSession(
+  sessionId: string,
+  options?: { retry?: boolean }
+): Promise<EvaluateSessionResponse> {
+  const query = options?.retry ? '?retry=true' : ''
+  const response = await fetch(`${API_BASE}/session/${sessionId}/evaluate${query}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  })
+  return handleResponse<EvaluateSessionResponse>(response)
 }

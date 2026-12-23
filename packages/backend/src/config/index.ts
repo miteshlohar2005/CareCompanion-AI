@@ -1,9 +1,12 @@
 import dotenv from 'dotenv'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 dotenv.config({
   path: fileURLToPath(new URL('../../.env', import.meta.url)),
 })
+
+const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 function parsePositiveInt(value: string | undefined, fallback: number): number {
   if (!value) return fallback
@@ -17,13 +20,25 @@ function parseNonNegativeInt(value: string | undefined, fallback: number): numbe
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
 }
 
+function parseOptionalPrice(value: string | undefined): number | null {
+  if (value === undefined || value.trim() === '') return null
+  const parsed = Number.parseFloat(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+}
+
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
 export function isValidGeminiModelName(model: string): boolean {
   const trimmed = model.trim()
-  // Allow standard Gemini model IDs such as "gemini-3.5-flash-lite" or "models/gemini-..."
   return /^(models\/)?[a-zA-Z0-9._-]+$/.test(trimmed)
 }
+
+const rawStorePath = (process.env.SESSION_STORE_PATH || '').trim()
+const resolvedStorePath = rawStorePath
+  ? path.isAbsolute(rawStorePath)
+    ? rawStorePath
+    : path.resolve(backendRoot, rawStorePath)
+  : path.join(backendRoot, 'data', 'sessions.json')
 
 export const config = {
   port: parsePositiveInt(process.env.PORT, 3001),
@@ -35,6 +50,15 @@ export const config = {
     model: (process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim(),
     timeoutMs: parsePositiveInt(process.env.GEMINI_TIMEOUT_MS, 15000),
     maxRetries: parseNonNegativeInt(process.env.GEMINI_MAX_RETRIES, 2),
+    pricing: {
+      inputPerMillionUsd: parseOptionalPrice(process.env.GEMINI_INPUT_PRICE_PER_MILLION_USD),
+      outputPerMillionUsd: parseOptionalPrice(process.env.GEMINI_OUTPUT_PRICE_PER_MILLION_USD),
+    },
+  },
+
+  storage: {
+    sessionStorePath: resolvedStorePath,
+    enabled: !process.env.VITEST && process.env.NODE_ENV !== 'test',
   },
 
   speech: {

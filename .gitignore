@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 .env
 .env.*
 !.env.example
@@ -6,3 +6,4 @@ dist/
 coverage/
 .vercel/
 *.log
+packages/backend/data/

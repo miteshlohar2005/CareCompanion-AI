@@ -116,6 +116,7 @@ export function SimulationPage() {
   const [aiServiceState, setAiServiceState] = useState<AiServiceState>('not_configured')
   const [aiVerified, setAiVerified] = useState(false)
   const [showTrainerSupport, setShowTrainerSupport] = useState(false)
+  const [trainerSupportNotice, setTrainerSupportNotice] = useState(false)
   const [showEndSessionModal, setShowEndSessionModal] = useState(false)
   const [isEndingSession, setIsEndingSession] = useState(false)
   const [textInput, setTextInput] = useState('')
@@ -185,6 +186,9 @@ export function SimulationPage() {
         setSessionStage(response.sessionState.sessionStage)
         setConsentStatus(response.sessionState.consentStatus)
         setLastNonverbalCue(response.margaretResponse.nonverbalCue)
+        if (response.trainerSupportSuggested) {
+          setTrainerSupportNotice(true)
+        }
         setAiServiceState('connected')
         setAiVerified(true)
         setTextInput('')
@@ -419,6 +423,7 @@ export function SimulationPage() {
     setSessionStartTime(null)
     setElapsedTime(0)
     setSendError(null)
+    setTrainerSupportNotice(false)
     setSessionId(null)
   }, [clearScheduledTimeouts, resetVoiceSession])
 
@@ -640,6 +645,28 @@ export function SimulationPage() {
           </span>
         </div>
       </div>
+
+      {trainerSupportNotice && (
+        <div
+          className="rounded-lg bg-forest-50 border border-forest-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-forest-900"
+          role="status"
+        >
+          <span>
+            Notice: this interaction raised a consent or communication safety concern. Trainer
+            support is available whenever you wish to pause or debrief.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setTrainerSupportNotice(false)
+              setShowTrainerSupport(true)
+            }}
+            className="font-medium underline underline-offset-4 hover:text-terracotta-700"
+          >
+            Open trainer support
+          </button>
+        </div>
+      )}
 
       {sendError && (
         <div

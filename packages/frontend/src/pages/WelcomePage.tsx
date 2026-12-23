@@ -99,8 +99,8 @@ export function WelcomePage() {
           </div>
 
           <p className="text-xs text-charcoal-500 leading-relaxed">
-            Phase 3 studio: live Gemini AI dialogue, push-to-talk microphone input, and browser
-            speech playback are integrated. Automated evaluation remains pending for Phase 4.
+            Includes live Gemini AI dialogue, push-to-talk browser voice controls, evidence-based
+            post-session evaluation, and downloadable PDF reflection reports.
           </p>
         </div>
 

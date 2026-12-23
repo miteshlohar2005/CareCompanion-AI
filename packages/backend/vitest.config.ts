@@ -12,6 +12,7 @@ export default defineConfig({
       '@validation': path.resolve(__dirname, './src/validation'),
       '@session': path.resolve(__dirname, './src/session'),
       '@services': path.resolve(__dirname, './src/services'),
+      '@evaluation': path.resolve(__dirname, './src/evaluation'),
     },
   },
   test: {

@@ -112,7 +112,7 @@ export function FeedbackEmptyState({
     loadState === 'loading'
       ? 'Retrieving session details…'
       : isCompleted
-        ? 'Your conversation has been saved for Phase 4 evaluation.'
+        ? 'Your conversation has been saved for evaluation.'
         : isExpired
           ? 'This session expired before completion.'
           : isActive
@@ -127,16 +127,16 @@ export function FeedbackEmptyState({
     loadState === 'loading'
       ? 'Checking the backend for your completed session metadata.'
       : isCompleted
-        ? 'Automated AI evaluation and report downloads are pending integration in Phase 4. No fabricated scores, costs, or feedback summaries are shown below. Your full conversation transcript is preserved in backend session memory.'
+        ? 'Your full conversation transcript is safely preserved. If automated evaluation has not started or encountered a temporary issue, use Retry evaluation above to assess this session without starting over.'
         : isExpired
-          ? 'In-memory training sessions expire after inactivity. Available metadata is shown alongside this notice, and you can start a fresh session anytime.'
+          ? 'Training sessions expire after inactivity. Available metadata is shown alongside this notice, and you can start a fresh session anytime.'
           : isActive
             ? 'Return to the Simulation Studio and choose End Session when you are ready to finalize the conversation for reflection.'
             : loadState === 'missing'
-              ? 'The link may be invalid, or the backend server may have restarted (sessions are stored in memory during Phase 2). Start a new session to practice with Margaret.'
+              ? 'The link may be invalid, or this session is no longer available in storage. Start a new session to practice with Margaret.'
               : loadState === 'error'
                 ? errorMessage || 'Confirm the backend server is running and refresh this page.'
-                : 'Automated feedback generation is pending integration in Phase 4. No placeholder scores or fabricated evaluations are displayed here. Complete a session with Margaret to record actual session metadata below.'
+                : 'No placeholder scores or fabricated evaluations are displayed here. Complete a session with Margaret to record actual session metadata and generate an evidence-based evaluation.'
 
   const formattedMessageCount = hasSessionMetadata
     ? `${session.messageCount} ${session.messageCount === 1 ? 'message' : 'messages'} (${userMessageCount} you · ${residentMessageCount} Margaret)`
@@ -200,7 +200,7 @@ export function FeedbackEmptyState({
           <div className="py-3.5 flex items-baseline justify-between gap-4">
             <dt className="eyebrow">Report status</dt>
             <dd className="text-sm text-charcoal-600">
-              {isCompleted ? 'Pending evaluation (Phase 4)' : 'Pending integration'}
+              {isCompleted ? 'Ready for evaluation' : 'Not started'}
             </dd>
           </div>
         </dl>
@@ -218,7 +218,7 @@ export function FeedbackEmptyState({
           <details className="group rounded-lg border border-ivory-300 bg-ivory-paper overflow-hidden">
             <summary className="list-none cursor-pointer px-6 py-4 flex items-center justify-between gap-4 hover:bg-ivory-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest-700">
               <div>
-                <p className="eyebrow text-forest-800">Preserved for Phase 4 evaluation</p>
+                <p className="eyebrow text-forest-800">Saved conversation</p>
                 <p className="font-serif text-lg text-charcoal-900 mt-0.5">
                   View saved conversation ({dialogueMessages.length}{' '}
                   {dialogueMessages.length === 1 ? 'turn' : 'turns'})
@@ -301,7 +301,7 @@ export function FeedbackEmptyState({
                 <p className="text-sm text-charcoal-600 leading-relaxed">{dim.description}</p>
                 <p className="text-xs italic font-serif text-charcoal-400">
                   {isCompleted
-                    ? 'Awaiting automated evaluation (Phase 4).'
+                    ? 'Evaluation not yet completed for this session.'
                     : 'No evaluation recorded yet.'}
                 </p>
               </div>
@@ -322,7 +322,7 @@ export function FeedbackEmptyState({
           <h2 className="font-serif text-2xl font-normal text-charcoal-900">What went well</h2>
           <p className="text-sm text-charcoal-500 leading-relaxed border-l-2 border-sage-400 pl-4 italic font-serif">
             Moments of empathy, calm phrasing, and respectful pacing will be highlighted here once
-            automated evaluation is integrated (Phase 4).
+            this conversation is evaluated.
           </p>
         </div>
 
@@ -332,7 +332,7 @@ export function FeedbackEmptyState({
           </h2>
           <p className="text-sm text-charcoal-500 leading-relaxed border-l-2 border-terracotta-300 pl-4 italic font-serif">
             Specific moments where slowing down, clarifying consent, or offering choice could help
-            will appear here once automated evaluation is integrated (Phase 4).
+            will appear here once this conversation is evaluated.
           </p>
         </div>
       </motion.section>
@@ -349,7 +349,7 @@ export function FeedbackEmptyState({
           <h2 id="phrases-heading" className="font-serif text-2xl font-normal text-charcoal-900">
             Suggested alternative phrases
           </h2>
-          <span className="text-xs text-charcoal-500">Pending Phase 4 evaluation</span>
+          <span className="text-xs text-charcoal-500">Not yet evaluated</span>
         </div>
 
         <div className="border-t border-b border-ivory-300 divide-y divide-ivory-200">
@@ -358,7 +358,7 @@ export function FeedbackEmptyState({
             <span>Alternative phrasing</span>
           </div>
           <div className="py-6 text-sm italic font-serif text-charcoal-500">
-            No evaluation suggestions generated yet. Automated phrasing review is pending Phase 4.
+            No evaluation suggestions generated yet for this session.
           </div>
         </div>
       </motion.section>

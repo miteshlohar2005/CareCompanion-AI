@@ -12,6 +12,36 @@ function mockJsonResponse(body: unknown, ok = true, status = 200) {
   } as Response)
 }
 
+function makeMockEvaluation() {
+  return {
+    status: 'completed' as const,
+    overallScore: 88,
+    categories: [
+      { key: 'communication' as const, label: 'Communication', assessed: true, score: 18, maxScore: 20, explanation: 'Warm, plain language.' },
+      { key: 'empathy_listening' as const, label: 'Empathy & Active Listening', assessed: true, score: 18, maxScore: 20, explanation: 'Attentive listening.' },
+      { key: 'consent_autonomy' as const, label: 'Consent & Autonomy', assessed: true, score: 19, maxScore: 20, explanation: 'Respected refusal.' },
+      { key: 'dignity_respect' as const, label: 'Dignity & Respect', assessed: true, score: 17, maxScore: 20, explanation: 'Maintained respect.' },
+      { key: 'person_centred_care' as const, label: 'Person-Centred Care', assessed: true, score: 18, maxScore: 20, explanation: 'Offered tea instead.' },
+      { key: 'safety_awareness' as const, label: 'Safety Awareness', assessed: true, score: 16, maxScore: 20, explanation: 'No coercion observed.' },
+    ],
+    summary: "Strong empathy and respect for Margaret's autonomy.",
+    whatWentWell: ['Used warm, reassuring language', "Respected Margaret's refusal"],
+    opportunitiesForImprovement: ['Could offer a follow-up time later in the morning'],
+    evidence: [
+      { messageId: 'u-1', category: 'consent_autonomy' as const, excerpt: 'would you like tea?', explanation: 'Offered a meaningful choice.' },
+    ],
+    suggestedAlternativePhrases: [
+      { moment: 'After greeting', suggested: 'Would you prefer tea or a quiet rest?', reason: 'Supports autonomy.' },
+    ],
+    safetyConcerns: [],
+    recommendedNextSteps: ['Practice gentle check-backs later in the shift.'],
+    trainerSupportRecommendation: 'No trainer escalation indicated.',
+    model: 'gemini-3.5-flash-lite',
+    evaluatedAt: new Date().toISOString(),
+    usage: { inputTokens: 300, outputTokens: 200, totalTokens: 500 },
+  }
+}
+
 describe('CareCompanion Studio Pages', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -153,13 +183,11 @@ describe('CareCompanion Studio Pages', () => {
     await user.type(input, 'Good morning Margaret')
     await user.click(screen.getByRole('button', { name: /Send message/i }))
 
-    // Failure shows actionable error, retains draft text, and does not advance entry count
     expect(await screen.findByRole('alert')).toHaveTextContent(/GEMINI_MODEL/i)
     expect(input).toHaveValue('Good morning Margaret')
     expect(screen.getByText(/1 entry/i)).toBeInTheDocument()
     expect(screen.getByText(/AI Unavailable/i)).toBeInTheDocument()
 
-    // Retry succeeds and updates verified AI status, emotion, consent, and transcript
     await user.click(screen.getByRole('button', { name: /Send message/i }))
     await waitFor(() => {
       expect(screen.getByText(/AI Connected \(verified\)/i)).toBeInTheDocument()
@@ -194,7 +222,7 @@ describe('CareCompanion Studio Pages', () => {
     expect(screen.getAllByRole('button', { name: /Practice again/i }).length).toBeGreaterThanOrEqual(1)
   })
 
-  it('uses custom EndSessionModal, displays completed session metadata on Reflection page, and starts fresh on Practice again', async () => {
+  it('runs end-to-end EndSessionModal -> automatic AI evaluation -> Reflection report -> PDF download -> Practice again', async () => {
     const user = userEvent.setup()
     const confirmSpy = vi.spyOn(window, 'confirm')
     let sessionCounter = 0
@@ -202,17 +230,18 @@ describe('CareCompanion Studio Pages', () => {
     const session1Id = '11111111-1111-1111-1111-111111111111'
     const session2Id = '22222222-2222-2222-2222-222222222222'
 
+    // Mock URL object helpers for PDF download check
+    const origCreateObjectURL = URL.createObjectURL
+    const origRevokeObjectURL = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:mock-pdf')
+    URL.revokeObjectURL = vi.fn()
+
     const fetchMock = vi.fn((url: string) => {
       if (url === '/api/health/ready') {
         return mockJsonResponse({
           status: 'ready',
           timestamp: new Date().toISOString(),
-          checks: {
-            database: 'not_configured',
-            ai_service: 'configured',
-            ai_verified: false,
-            speech_service: 'not_configured',
-          },
+          checks: { database: 'not_configured', ai_service: 'configured', ai_verified: false, speech_service: 'not_configured' },
         })
       }
       if (url === '/api/session') {
@@ -220,12 +249,7 @@ describe('CareCompanion Studio Pages', () => {
         const sid = sessionCounter === 1 ? session1Id : session2Id
         return mockJsonResponse({
           sessionId: sid,
-          initialMessage: {
-            id: `init-${sessionCounter}`,
-            role: 'system',
-            content: 'Introduce yourself warmly.',
-            timestamp: new Date().toISOString(),
-          },
+          initialMessage: { id: `init-${sessionCounter}`, role: 'system', content: 'Introduce yourself warmly.', timestamp: new Date().toISOString() },
           createdAt: new Date().toISOString(),
           status: 'active',
           aiStatus: 'configured',
@@ -237,12 +261,7 @@ describe('CareCompanion Studio Pages', () => {
       if (url === `/api/session/${session1Id}/message`) {
         return mockJsonResponse({
           sessionId: session1Id,
-          userMessage: {
-            id: 'u-1',
-            role: 'user',
-            content: 'Hello Margaret, would you like tea?',
-            timestamp: new Date().toISOString(),
-          },
+          userMessage: { id: 'u-1', role: 'user', content: 'Hello Margaret, would you like tea?', timestamp: new Date().toISOString() },
           margaretResponse: {
             id: 'r-1',
             reply: 'Yes please, tea would be lovely.',
@@ -252,21 +271,11 @@ describe('CareCompanion Studio Pages', () => {
             nonverbalCue: 'smiles warmly',
             timestamp: new Date().toISOString(),
           },
-          sessionState: {
-            emotionalState: 'reassured',
-            sessionStage: 'rapport',
-            consentStatus: 'refused',
-          },
+          sessionState: { emotionalState: 'reassured', sessionStage: 'rapport', consentStatus: 'refused' },
         })
       }
       if (url === `/api/session/${session1Id}/end`) {
-        return mockJsonResponse({
-          sessionId: session1Id,
-          status: 'completed',
-          endedAt: new Date().toISOString(),
-          durationSeconds: 75,
-          messageCount: 3,
-        })
+        return mockJsonResponse({ sessionId: session1Id, status: 'completed', endedAt: new Date().toISOString(), durationSeconds: 75, messageCount: 3 })
       }
       if (url === `/api/session/${session1Id}`) {
         return mockJsonResponse({
@@ -281,11 +290,32 @@ describe('CareCompanion Studio Pages', () => {
           emotionalState: 'reassured',
           sessionStage: 'rapport',
           consentStatus: 'refused',
+          tokenUsage: {
+            model: 'gemini-3.5-flash-lite',
+            conversation: { inputTokens: 100, outputTokens: 50, totalTokens: 150 },
+            evaluation: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+            total: { inputTokens: 100, outputTokens: 50, totalTokens: 150 },
+          },
+          estimatedCost: { amountUsd: null, currency: 'USD', isEstimate: true, status: 'unavailable', note: 'Not configured' },
           messages: [
             { id: 'init-1', role: 'system', content: 'Introduce yourself warmly.', timestamp: new Date().toISOString() },
             { id: 'u-1', role: 'user', content: 'Hello Margaret, would you like tea?', timestamp: new Date().toISOString() },
             { id: 'r-1', role: 'resident', content: 'Yes please, tea would be lovely.', timestamp: new Date().toISOString(), nonverbalCue: 'smiles warmly' },
           ],
+        })
+      }
+      if (url === `/api/session/${session1Id}/evaluate`) {
+        return mockJsonResponse({
+          sessionId: session1Id,
+          evaluation: makeMockEvaluation(),
+          estimatedCost: { amountUsd: null, currency: 'USD', isEstimate: true, status: 'unavailable', note: 'Not configured' },
+          tokenUsage: {
+            model: 'gemini-3.5-flash-lite',
+            conversation: { inputTokens: 100, outputTokens: 50, totalTokens: 150 },
+            evaluation: { inputTokens: 300, outputTokens: 200, totalTokens: 500 },
+            total: { inputTokens: 400, outputTokens: 250, totalTokens: 650 },
+          },
+          cached: false,
         })
       }
       return mockJsonResponse({ status: 'error', message: 'Not found' }, false, 404)
@@ -300,41 +330,110 @@ describe('CareCompanion Studio Pages', () => {
 
     expect(await screen.findByText(/AI Configured \(unverified\)/i)).toBeInTheDocument()
 
-    // Send a turn
     await user.type(screen.getByLabelText(/Message Margaret/i), 'Hello Margaret, would you like tea?')
     await user.click(screen.getByRole('button', { name: /Send message/i }))
     expect(await screen.findByText(/AI Connected \(verified\)/i)).toBeInTheDocument()
 
-    // Open custom End Session modal (no native window.confirm!)
     await user.click(screen.getByRole('button', { name: /End Session/i }))
     expect(confirmSpy).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog', { name: /End this session\?/i })).toBeInTheDocument()
 
-    // Cancel keeps session open (wait for AnimatePresence exit)
     await user.click(screen.getByRole('button', { name: /Continue session/i }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: /End this session\?/i })).not.toBeInTheDocument()
     })
 
-    // Confirm ends session and loads actual metadata on Reflection page
     await user.click(screen.getByRole('button', { name: /End Session/i }))
     const confirmDialog = await screen.findByRole('dialog', { name: /End this session\?/i })
     await user.click(within(confirmDialog).getByRole('button', { name: /End session/i }))
 
-    expect(await screen.findByText(/Session completed — awaiting evaluation/i)).toBeInTheDocument()
-    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(await screen.findByText('Session evaluated')).toBeInTheDocument()
+    expect(screen.getByText('88')).toBeInTheDocument()
     expect(screen.getByText('01:15')).toBeInTheDocument()
-    expect(screen.getByText(/3 messages \(1 you · 1 Margaret\)/i)).toBeInTheDocument()
     expect(screen.getByText('Reassured')).toBeInTheDocument()
     expect(screen.getByText('Refused')).toBeInTheDocument()
-    expect(screen.getByText(/View saved conversation \(2 turns\)/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Download report/i })).toBeDisabled()
+    expect(screen.getByText('Cost unavailable')).toBeInTheDocument()
+    expect(screen.getByText('Empathy & Active Listening')).toBeInTheDocument()
+    expect(screen.getByText('Person-Centred Care')).toBeInTheDocument()
+    expect(screen.getByText('Safety Awareness')).toBeInTheDocument()
+    expect(screen.getByText(/650 total/i)).toBeInTheDocument()
 
-    // Practice again creates a brand-new session without leaking previous conversation
+    const downloadBtn = screen.getByRole('button', { name: /Download report/i })
+    expect(downloadBtn).toBeEnabled()
+    await user.click(downloadBtn)
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+
     await user.click(screen.getAllByRole('button', { name: /Practice again/i })[0])
     expect(await screen.findByText(/AI Configured \(unverified\)/i)).toBeInTheDocument()
     expect(screen.queryByText(/Yes please, tea would be lovely\./i)).not.toBeInTheDocument()
     expect(sessionCounter).toBe(2)
+
+    URL.createObjectURL = origCreateObjectURL
+    URL.revokeObjectURL = origRevokeObjectURL
+  })
+
+  it('preserves transcript and supports Retry evaluation when evaluation fails', async () => {
+    const user = userEvent.setup()
+    const sid = '55555555-5555-5555-5555-555555555555'
+    let evalCalls = 0
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url === `/api/session/${sid}`) {
+          return mockJsonResponse({
+            sessionId: sid,
+            status: 'completed',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            endedAt: new Date().toISOString(),
+            durationSeconds: 40,
+            messageCount: 3,
+            dialogueMessageCount: 2,
+            emotionalState: 'calm',
+            sessionStage: 'rapport',
+            consentStatus: 'unknown',
+            messages: [
+              { id: 'i1', role: 'system', content: 'Intro', timestamp: new Date().toISOString() },
+              { id: 'u1', role: 'user', content: 'Hello Margaret', timestamp: new Date().toISOString() },
+              { id: 'r1', role: 'resident', content: 'Hello dear', timestamp: new Date().toISOString() },
+            ],
+          })
+        }
+        if (url.startsWith(`/api/session/${sid}/evaluate`)) {
+          evalCalls += 1
+          if (evalCalls === 1) {
+            return mockJsonResponse({ status: 'error', message: 'Temporary evaluation error.' }, false, 502)
+          }
+          return mockJsonResponse({
+            sessionId: sid,
+            evaluation: makeMockEvaluation(),
+            estimatedCost: { amountUsd: null, currency: 'USD', isEstimate: true, status: 'unavailable', note: 'Not configured' },
+            tokenUsage: {
+              model: 'gemini-3.5-flash-lite',
+              conversation: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+              evaluation: { inputTokens: 300, outputTokens: 200, totalTokens: 500 },
+              total: { inputTokens: 300, outputTokens: 200, totalTokens: 500 },
+            },
+          })
+        }
+        return mockJsonResponse({}, false, 404)
+      })
+    )
+
+    render(
+      <MemoryRouter initialEntries={[`/feedback?sessionId=${sid}`]}>
+        <App />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText(/Temporary evaluation error\./i)).toBeInTheDocument()
+    // Saved transcript remains accessible even when evaluation fails
+    expect(screen.getByText(/View saved conversation \(2 turns\)/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Retry evaluation/i }))
+    expect(await screen.findByText('Session evaluated')).toBeInTheDocument()
+    expect(screen.getByText('88')).toBeInTheDocument()
   })
 
   it('handles missing and expired sessions gracefully on Reflection page', async () => {

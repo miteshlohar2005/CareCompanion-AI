@@ -23,7 +23,8 @@
       "@config/*": ["src/config/*"],
       "@validation/*": ["src/validation/*"],
       "@session/*": ["src/session/*"],
-      "@services/*": ["src/services/*"]
+      "@services/*": ["src/services/*"],
+      "@evaluation/*": ["src/evaluation/*"]
     }
   },
   "include": ["src/**/*"],

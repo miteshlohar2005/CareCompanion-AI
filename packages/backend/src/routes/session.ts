@@ -1,6 +1,24 @@
 import { Router, Request, Response, NextFunction } from 'express'
 import { z } from 'zod'
-import { createSession, getSession, addMessage, updateSession, endSession } from '@session/index.js'
+import {
+  createSession,
+  getSession,
+  addMessage,
+  updateSession,
+  appendEmotionalStateHistory,
+  appendSafetyEvents,
+  endSession,
+  addTokenUsage,
+  setSessionEvaluation,
+  setSessionEvaluationState,
+  getSessionEvaluation,
+  tryAcquireEvaluationLock,
+  releaseEvaluationLock,
+  calculateEstimatedCost,
+  getTotalTokenUsage,
+} from '@session/index.js'
+import { evaluateSession } from '@evaluation/index.js'
+import { detectSafetyEventsForMessage } from '@evaluation/safety.js'
 import {
   generateMargaretResponse,
   getAiServiceStatus,
@@ -66,6 +84,17 @@ function ensureAiReady(): void {
   }
 }
 
+function serializeSafetyEvents(session: NonNullable<ReturnType<typeof getSession>>) {
+  return session.safetyEvents.map((ev) => ({
+    id: ev.id,
+    type: ev.type,
+    severity: ev.severity,
+    summary: ev.summary,
+    messageId: ev.messageId,
+    timestamp: ev.timestamp.toISOString(),
+  }))
+}
+
 sessionRouter.post(
   '/session',
   rateLimit,
@@ -128,6 +157,11 @@ sessionRouter.post(
       throw new AppError('Unable to generate response. Please try again.', 502)
     }
 
+    const priorConsentStatus = session.consentStatus
+    const priorRefusalPressureCount = session.safetyEvents.filter(
+      (ev) => ev.type === 'repeated_refusal_disregard'
+    ).length
+
     const userMessage = addMessage(sessionId, { role: 'user', content })
     if (!userMessage) {
       throw new AppError('Session is no longer active or message limit reached', 409)
@@ -142,6 +176,19 @@ sessionRouter.post(
       throw new AppError('Failed to save Margaret’s response', 500)
     }
 
+    const detectedSafetyEvents = detectSafetyEventsForMessage({
+      content,
+      messageId: userMessage.id,
+      priorConsentStatus,
+      priorRefusalPressureCount,
+    })
+    if (detectedSafetyEvents.length > 0) {
+      appendSafetyEvents(sessionId, detectedSafetyEvents)
+    }
+
+    addTokenUsage(sessionId, 'conversation', aiResponse.usage, aiResponse.model)
+    appendEmotionalStateHistory(sessionId, aiResponse.emotionalState, residentMessage.id)
+
     const updatedSession = updateSession(sessionId, {
       emotionalState: aiResponse.emotionalState,
       sessionStage: aiResponse.sessionStage,
@@ -150,6 +197,10 @@ sessionRouter.post(
     if (!updatedSession) {
       throw new AppError('Session lost after response', 500)
     }
+
+    const tokenUsage = getTotalTokenUsage(sessionId)
+    const estimatedCost = calculateEstimatedCost(tokenUsage)
+    const trainerSupportSuggested = detectedSafetyEvents.some((ev) => ev.severity === 'high')
 
     res.json({
       sessionId,
@@ -173,6 +224,17 @@ sessionRouter.post(
         sessionStage: updatedSession.sessionStage,
         consentStatus: updatedSession.consentStatus,
       },
+      safetyEvents: detectedSafetyEvents.map((ev) => ({
+        id: ev.id,
+        type: ev.type,
+        severity: ev.severity,
+        summary: ev.summary,
+        messageId: ev.messageId,
+        timestamp: ev.timestamp.toISOString(),
+      })),
+      trainerSupportSuggested,
+      tokenUsage,
+      estimatedCost,
     })
   })
 )
@@ -196,6 +258,10 @@ sessionRouter.get(
       (m) => m.role === 'user' || m.role === 'resident'
     ).length
 
+    const tokenUsage = getTotalTokenUsage(sessionId)
+    const estimatedCost = calculateEstimatedCost(tokenUsage)
+    const evaluation = getSessionEvaluation(sessionId)
+
     res.json({
       sessionId: session.id,
       status: session.status,
@@ -206,8 +272,19 @@ sessionRouter.get(
       messageCount: session.messages.length,
       dialogueMessageCount,
       emotionalState: session.emotionalState,
+      emotionalStateHistory: session.emotionalStateHistory.map((entry) => ({
+        state: entry.state,
+        timestamp: entry.timestamp.toISOString(),
+        ...(entry.messageId ? { messageId: entry.messageId } : {}),
+      })),
       sessionStage: session.sessionStage,
       consentStatus: session.consentStatus,
+      safetyEvents: serializeSafetyEvents(session),
+      tokenUsage,
+      estimatedCost,
+      evaluationStatus: session.evaluationStatus ?? (evaluation ? evaluation.status : 'idle'),
+      ...(session.evaluationError ? { evaluationError: session.evaluationError } : {}),
+      ...(evaluation ? { evaluation } : {}),
       messages: session.messages.map((m) => ({
         id: m.id,
         role: m.role,
@@ -216,6 +293,113 @@ sessionRouter.get(
         ...(m.nonverbalCue ? { nonverbalCue: m.nonverbalCue } : {}),
       })),
     })
+  })
+)
+
+sessionRouter.get(
+  '/session/:sessionId/evaluation',
+  rateLimit,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { sessionId } = sessionIdParamSchema.parse(req.params)
+
+    const session = getSession(sessionId)
+    if (!session) {
+      throw new AppError('Session not found', 404)
+    }
+
+    const evaluation = getSessionEvaluation(sessionId)
+    if (!evaluation) {
+      res.status(404).json({
+        status: 'error',
+        message: 'Evaluation not found for this session',
+        evaluationStatus: session.evaluationStatus ?? 'idle',
+      })
+      return
+    }
+
+    const tokenUsage = getTotalTokenUsage(sessionId)
+    const estimatedCost = calculateEstimatedCost(tokenUsage)
+
+    res.json({
+      sessionId,
+      evaluation,
+      tokenUsage,
+      estimatedCost,
+      cached: true,
+    })
+  })
+)
+
+sessionRouter.post(
+  '/session/:sessionId/evaluate',
+  rateLimit,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { sessionId } = sessionIdParamSchema.parse(req.params)
+    const forceRetry = req.query.retry === 'true'
+
+    const session = getSession(sessionId)
+    if (!session) {
+      throw new AppError('Session not found', 404)
+    }
+    if (session.status === 'expired') {
+      throw new AppError('Session has expired and cannot be evaluated', 410)
+    }
+    if (session.status !== 'completed') {
+      throw new AppError('Session must be completed before evaluation', 400)
+    }
+
+    // Return cached successful evaluation unless explicitly retrying a failed one
+    const cached = getSessionEvaluation(sessionId)
+    if (cached && !forceRetry) {
+      const tokenUsage = getTotalTokenUsage(sessionId)
+      const estimatedCost = calculateEstimatedCost(tokenUsage)
+      res.json({
+        sessionId,
+        evaluation: cached,
+        tokenUsage,
+        estimatedCost,
+        cached: true,
+      })
+      return
+    }
+
+    if (!tryAcquireEvaluationLock(sessionId)) {
+      throw new AppError('Evaluation is already in progress for this session.', 409)
+    }
+
+    setSessionEvaluationState(sessionId, 'in_progress', undefined, { persist: false })
+
+    try {
+      const evaluation = await evaluateSession(session)
+
+      if (evaluation.usage.totalTokens > 0) {
+        addTokenUsage(sessionId, 'evaluation', evaluation.usage, evaluation.model)
+      }
+      setSessionEvaluation(sessionId, evaluation)
+
+      const tokenUsage = getTotalTokenUsage(sessionId)
+      const estimatedCost = calculateEstimatedCost(tokenUsage)
+
+      res.json({
+        sessionId,
+        evaluation,
+        tokenUsage,
+        estimatedCost,
+        cached: false,
+      })
+    } catch (error) {
+      const errMessage =
+        error instanceof GeminiServiceError
+          ? error.message
+          : 'Unable to evaluate session right now. Please retry.'
+      const statusCode = error instanceof GeminiServiceError ? error.statusCode : 502
+      const code = error instanceof GeminiServiceError ? error.code : 'PROVIDER_ERROR'
+
+      setSessionEvaluationState(sessionId, 'failed', errMessage)
+      throw new AppError(errMessage, statusCode, { code })
+    } finally {
+      releaseEvaluationLock(sessionId)
+    }
   })
 )
 

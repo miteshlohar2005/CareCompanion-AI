@@ -7,15 +7,24 @@ An independent educational healthcare training simulator prototype for practicin
 **Phase 1: CareCompanion Studio — Foundation & Editorial Redesign** ✅ Complete
 **Phase 2: Margaret AI Brain & Intelligent Conversation Engine** ✅ Complete
 **Phase 3: Voice Interaction & Character Animation** ✅ Complete
+**Phase 4: AI Evaluation, Persistence, Cost Tracking & PDF Reports** ✅ Complete
 
 - Monorepo structure with React/Vite/TypeScript frontend and Express/TypeScript backend
 - CareCompanion Studio visual identity: deep forest green (`#173D34`), warm ivory (`#F7F4EC`), muted sage (`#A8B9A5`), charcoal (`#242B27`), and subtle terracotta accents (`#B97860`)
 - Editorial typography pairing `Newsreader` (serif headings) with `Inter` (interface text)
 - Original fictional SVG illustration of Margaret (82) seated in a sunlit residential care room (`MargaretRoomScene` / `MargaretRoomSceneEnhanced`) with armchair, curtains, plants, teacup, book, reading glasses, breathing, blinking, and six emotional states (`calm`, `hesitant`, `reassured`, `uncomfortable`, plus `listening` and `speaking`)
 - **Phase 2: Google Gemini AI Integration** — Live structured AI responses (`gemini-3.5-flash-lite`) for Margaret with emotional state, session stage, consent status, and nonverbal cues, plus End Session modal and Reflection metadata persistence
-- **Phase 3: Voice Architecture** — Push-to-talk Web Speech API recognition (`useSpeechRecognition.ts`), browser SpeechSynthesis TTS (`useTextToSpeech.ts`) with English female voice preference (system-dependent, rate `0.9`), unified voice conversation state machine (`useVoiceConversation.ts`), and approximate mouth animation synced to SpeechSynthesis `onBoundary` events (with `prefers-reduced-motion` support)
+- **Phase 3: Voice Architecture** — Push-to-talk Web Speech API recognition (`useSpeechRecognition.ts`), browser SpeechSynthesis TTS (`useTextToSpeech.ts`), unified voice conversation state machine (`useVoiceConversation.ts`), and approximate mouth animation synced to SpeechSynthesis `onBoundary` events
+- **Phase 4: Evaluation, Safety, Persistence, Cost & PDF Export** — Evidence-based 6-category Gemini evaluation (`Communication`, `Empathy & Active Listening`, `Consent & Autonomy`, `Dignity & Respect`, `Person-Centred Care`, `Safety Awareness`) treating transcripts as untrusted data and honoring refusal as a successful care outcome; atomic JSON file persistence; real Gemini `usageMetadata` token tracking with configurable pricing (`Cost unavailable` when unset); and zero-dependency paginated PDF export (`CareCompanion-Training-Report.pdf`)
 
-> **Pending Integration:** Automated AI evaluation, scoring, qualitative feedback generation, and report download are planned for Phase 4.
+## Phase 4 API Endpoints, Storage & Cost Calculation
+
+- **`POST /api/session/:sessionId/evaluate`** — Evaluates completed sessions only, prevents concurrent duplicates (`409`), caches completed evaluations, and supports `?retry=true` after failure.
+- **`GET /api/session/:sessionId/evaluation`** — Retrieves cached evaluation report, token usage, and estimated cost.
+- **Persistent Storage:** Sessions, transcripts, emotional state history, safety events, token usage, and evaluations are persisted atomically to `SESSION_STORE_PATH` (default `packages/backend/data/sessions.json`), surviving browser refresh and backend restarts. *Deployment limitation:* single-instance JSON file storage is intended for local/educational deployments; multi-instance cloud hosting should replace it with a database.
+- **Token Usage & Estimated Cost:** Tracks actual Gemini `promptTokenCount` / `candidatesTokenCount` / `totalTokenCount` separately for conversation and evaluation. Set optional `GEMINI_INPUT_PRICE_PER_MILLION_USD` and `GEMINI_OUTPUT_PRICE_PER_MILLION_USD` in `packages/backend/.env` to display an estimated API cost (distinct from actual billed cost); when unset, the UI honestly displays **`Cost unavailable`**.
+- **PDF Report:** Client-side zero-dependency PDF 1.4 generator (`packages/frontend/src/utils/pdfReport.ts`) with automatic wrapping, multi-page pagination, branding, scores, evidence, safety observations, cost/disclaimer, downloaded as `CareCompanion-Training-Report.pdf`.
+- **Known Limitations:** Educational simulation only (not medical advice or clinical certification); single-instance JSON file storage; browser speech recognition may transmit audio to external vendor services.
 
 ## Voice Architecture & Controls (Phase 3)
 
